@@ -368,16 +368,16 @@ automations are driven.
 
 ## Current state
 
-- `main` is past the merge of PR #52, the lid uninstall fix.
-- The latest stable release is `v3.2.1`. Assets:
-  `byper-installer-3.2.1.pkg`, `byper-installer-3.2.1.dmg` and
+- `main` is past the merge of PR #60, the menu bar digit legibility fix.
+- The latest stable release is `v3.2.2`. Assets:
+  `byper-installer-3.2.2.pkg`, `byper-installer-3.2.2.dmg` and
   `SHA256SUMS.txt`.
 - `v3.1.0` and the three `v3.1.0-beta.N` releases are pre-releases. A
-  pre-release never becomes Latest, so the stable line moved on to `3.1.1`
-  and then `3.2.1`. `v3.2.0` was withdrawn to `v3.2.0-beta.1`, so it never
-  counted as a stable release.
+  pre-release never becomes Latest, so the stable line moved on to `3.1.1`,
+  then `3.2.1` and then `3.2.2`. `v3.2.0` was withdrawn to `v3.2.0-beta.1`, so
+  it never counted as a stable release.
 - `src/app/Info.plist` and the `BYPER_VERSION` default in `pkg/build_pkg.sh` are
-  both `3.2.1`. They used to drift apart. Bump them together. The CLI reads
+  both `3.2.2`. They used to drift apart. Bump them together. The CLI reads
   `CFBundleShortVersionString` at build time, so it has no version of its own.
 - `Casks/byper.rb` is `3.2.1` and carries the `byper-installer-3.2.1.pkg`
   sha256, `cd113368698c5bea9b8463f7493c7fa6e88ff2ac47c8c4cc4ade0465ad669ace`.
