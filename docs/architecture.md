@@ -50,11 +50,12 @@ has held up.
 | `byper t` | Toggle |
 | `byper s` | One-line status |
 | `byper p` | Power rails |
-| `byper json` | JSON snapshot |
+| `byper json [power]` | JSON telemetry snapshot (or power rails) |
 | `byper mon` | Timestamped stream, `--export` writes the log |
 | `byper lpm on\|off` | Low Power Mode |
 | `byper caffeinate on\|off` | Hold the display and idle sleep |
-| `byper caffeinate auto on\|off` | Hold them only while a bypass hold is active |
+| `byper caffeinate bypass\|lid\|charger on\|off` | Arm or disarm a condition-based sleep hold (`auto` aliases `bypass`) |
+| `byper caffeinate app <bundle-id>\|off` | Hold sleep while that app is frontmost |
 | `byper caffeinate status` | Caffeinate state and the keys behind it |
 | `byper lid on\|off` | Disable or restore system sleep, the switch behind the lid condition |
 | `byper lid status` | The lid sleep switch and who owns it |
@@ -88,7 +89,11 @@ domain, every read returns its fallback, and the caller silently does nothing.
 
 | Key | Type | Meaning |
 |---|---|---|
+| `byp_auto_caffeine_bundle_ids` | array of strings | Hold display and idle sleep while one of these apps is frontmost |
 | `byp_auto_caffeine_on_bypass` | bool | Hold the display and idle sleep while a bypass hold is active |
+| `byp_auto_caffeine_on_charger` | bool | Hold the display and idle sleep while the charger is attached |
+| `byp_auto_caffeine_on_lid_close` | bool | Hold `SleepDisabled` so the Mac stays awake on lid close |
+| `byp_auto_caffeine_per_app` | bool | Enable per-app caffeinate matching against `byp_auto_caffeine_bundle_ids` |
 | `byp_auto_hold_at_login` | bool | Engage bypass when the automation runner starts |
 | `byp_auto_hold_on_display` | bool, default true | Engage bypass when an external display attaches |
 | `byp_auto_hold_on_plug` | bool | Engage bypass when the charger connects |
@@ -121,9 +126,9 @@ runners cannot overlap. There is no LaunchAgent: the app registers its own login
 item for `byp_auto_hold_at_login`, and a second always on driver would race it.
 A CLI only user adds `byper auto run` to Login Items.
 
-The runner also reconciles caffeinate (manual or on bypass) and per app Low
-Power Mode. It only turns Low Power Mode back off when it was the process that
-turned it on, so a manual `byper lpm on` survives.
+The runner also reconciles caffeinate (manual, bypass, charger, or per-app) and
+per-app Low Power Mode. It only turns Low Power Mode back off when it was the
+process that turned it on, so a manual `byper lpm on` survives.
 
 ### The lid switch
 
@@ -220,7 +225,7 @@ completions.
 |---|---|
 | `/usr/local/bin/byper` | SUID CLI |
 | `/usr/local/bin/byp`, `/usr/local/bin/chbypass` | Symlinks |
-| `/usr/local/bin/byper-mon.command` | Standalone monitor, from `install.sh` |
+| `/usr/local/bin/byper-mon.command`, `byp-mon.command` | Standalone monitor, from `install.sh` |
 | `/usr/local/share/zsh/site-functions/_byper`, `_byp` | Zsh completions |
 | `/usr/local/share/bash-completion/completions/byper`, `byp` | Bash completions |
 | `/Applications/byper.app` | Menu bar app |

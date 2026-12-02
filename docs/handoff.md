@@ -173,7 +173,7 @@ tested on.
 | `src/app/install_helper.c` | Root helper for the admin dialog install |
 | `pkg/` | Package builder, preinstall, postinstall, uninstaller |
 | `completions/` | Zsh and Bash completions |
-| `docs/` | This folder |
+| `docs/` | This folder and `docs/ui/` UI walkthrough |
 
 The Makefile lists Swift sources explicitly in `SWIFT_SRC`. A new `.swift` file
 is invisible to the build until you add it there. That is the single most common
@@ -439,6 +439,7 @@ some are API notes, and none of them are urgent.
 
 - [architecture.md](architecture.md): how the pieces fit, for someone reading
   the code for the first time.
+- [ui/README.md](ui/README.md): menu bar popover screenshots and feature guide.
 - [install.md](install.md): install, uninstall, the SUID bit.
 - [limitations.md](limitations.md): what byper cannot do, and why.
 - [troubleshooting.md](troubleshooting.md): symptom to fix.

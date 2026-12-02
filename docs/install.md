@@ -8,6 +8,12 @@
 - Command Line Tools, for `lldb`. The package installs them if they are missing.
 - SIP's debug restriction relaxed. See [limitations.md](limitations.md#sip).
 
+## Quick install
+
+```bash
+curl -fsSL https://byper.org/install | bash
+```
+
 ## From the package
 
 Download `byper-installer-<version>.pkg` or `.dmg` from [Releases](https://github.com/Unnidentified/byper/releases/latest).

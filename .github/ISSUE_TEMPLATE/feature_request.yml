@@ -1,0 +1,33 @@
+name: Feature request
+description: Suggest an enhancement or new capability for byper
+title: "[Feature]: "
+labels: ["enhancement"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Note: Apple Silicon firmware rejects direct SMC charge-limit writes (`CHBI`), and Threshold / Slow Charge automations were intentionally removed due to hardware unreliability (see [docs/limitations.md](https://github.com/Unnidentified/byper/blob/main/docs/limitations.md)).
+  - type: textarea
+    id: summary
+    attributes:
+      label: Feature summary
+      description: Describe what you would like to add and the problem it solves.
+    validations:
+      required: true
+  - type: dropdown
+    id: component
+    attributes:
+      label: Component
+      options:
+        - Menu bar app (byper.app)
+        - CLI engine (byper)
+        - Automations / Caffeinate
+        - Packaging / Homebrew
+        - Documentation
+    validations:
+      required: true
+  - type: textarea
+    id: alternatives
+    attributes:
+      label: Alternatives or context
+      description: Any workarounds, screenshots, or design notes.

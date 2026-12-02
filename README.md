@@ -7,37 +7,11 @@ Charge bypass and a battery toolkit for Apple Silicon Macs (macOS 11+). See [req
 
 When you enable bypass, your battery is held at whatever level you want. Your computer, from this point forward, only sucks energy from the charger, meaning effective power draw from the battery is 0mA. You can choose between using the menu-bar app or the CLI utility from the terminal, which is much lighter on resources.
 
-You don't need to build it locally, you can just click on actions > [build](#building), you'll get a `.pkg` and a `.dmg` inside a `.zip`
+You don't need to build it locally, you can just click on actions > [build](#building), or grab a release from [Releases](https://github.com/Unnidentified/byper/releases/latest) for the `.pkg` and `.dmg` installers.
 
-<img src="docs/images/menu-bar-icon.png" alt="The byper menu bar icon across charge levels, charging, bypass and low power mode, on a light and a dark menu bar" width="100%" />
+<img src="docs/images/menu-bar-icon.png" alt="The byper menu bar icon across charge levels, charging with bolt, bypass and low power mode, on a light and a dark menu bar" width="100%" />
 
-&nbsp;
-
-<img src="docs/images/popover-collapsed.png" width="480" align="left" alt="The byper popover collapsed: the master slider on the left, the battery temperature graph, the adapter readout, and the four rows for bypass, powersave, caffeinate and settings">
-
-&nbsp;
-
-### Preview of the menu ui
-
-The slider on the left lets you disable temporarily entire components: if you slide it down, the rows dim and disable, slide it back up and the previous state returns. Then we've got a fancy temp graph, and below it you can see the charger specs.
-
-`Byper` enables charge bypass (also remembers the state from before it was unplugged).
-
-Settings includes: a bypass (on-connect/at-login/on-display-connect) button and a logger that writes a debug log to your Desktop.
-
-<br clear="left">
-
-&nbsp;
-
-<img src="docs/images/popover-expanded.png" width="480" align="left" alt="The same popover with the bypass, powersave and caffeinate rows expanded, showing the off on exit, per app and caffeinate condition checkboxes">
-
-&nbsp;
-
-### Expanded rows
-
-Each row opens to show what it is set to. `Byper` carries the off on exit switch, `Powersave` carries the per app switch, and `Caffeinate` carries its four conditions: on bypass, on lid close, on charger and per app. The short summary under each row name is the same state in a line.
-
-<br clear="left">
+Want to see how the menu bar UI looks, how its controls work, and what features are included? See the [UI and features guide](docs/ui/README.md).
 
 ---
 
@@ -51,16 +25,17 @@ Each row opens to show what it is set to. `Byper` carries the off on exit switch
 - [How to Install](#how-to-install)
 - [How to Uninstall](#how-to-uninstall)
 - [Project layout](#project-layout)
+- [License](#license)
 - [Credits](#credits)
 
 
 ## Building
 
 1. Fork the repo.
-1. In your forked repo, open the actions tab and run the Build workflow.
-2. Leave `version` empty unless you want a specific label.
-3. Tick `release` to publish a GitHub Release.
-4. When the run finishes, grab the files from the run page or from releases.
+2. In your forked repo, open the Actions tab and run the Build workflow.
+3. Leave `version` empty unless you want a specific label.
+4. Tick `release` to publish a GitHub Release.
+5. When the run finishes, grab the files from the run page or from Releases.
 
 On the other hand, to build it locally (faster), run:
 
@@ -75,7 +50,7 @@ make all              # bin/byper, bin/byper-mon.command, byper.app
 | Name | Explained | Notes |
 |---|---|---|
 | core | `byper` CLI | Lives at `/usr/local/bin/byper`. You can launch it through the terminal by running `byp` |
-| menu bar | `byper.app` | SwiftUI app that can be used as a replacement to the stock battery menu. Native battery pill, colour change at different levels of percentages. Basically, it shows percentage, charging state and whether bypass is actually engaged |
+| menu bar | `byper.app` | SwiftUI app that can be used as a replacement to the stock battery menu. Native battery pill matched to the system icon, showing percentage, charging bolt, bypass state and Low Power Mode |
 | telemetry | SMC power rails | Per-rail wattage for SoC, DRAM, PMIC and DC-In, and individual pack cell voltages |
 | bypass | Hardware charge bypass | System runs off the adapter at 0 mA net battery draw, battery held at whatever level you picked |
 | powersave | Low Power Mode | Manual toggle, plus per-app auto-LPM while a designated app is frontmost. The manual switch wins over automation |
@@ -84,29 +59,34 @@ make all              # bin/byper, bin/byper-mon.command, byper.app
 | logger | Session logger | Records CSV telemetry to your Desktop |
 | shortcuts | Hotkey and App Intents | Global `⌘⌥B`, plus App Intents for bypass on/off/toggle on macOS 13+ |
 
-The main slider on the left progressively dims and disables the menu rows (bypass, powersave, caffeinate, settings) as you slide it down. Slide it back to the top and your previous state comes back.
+See [docs/ui/README.md](docs/ui/README.md) for screenshots and a detailed walkthrough of every popover control.
 
 ---
 
 ## CLI Usage
 
 ```bash
-byper                  # Interactive real-time TUI monitor
-byper on               # Engage charge bypass (plugged in)
-byper off              # Resume standard charging
-byper t                # Toggle bypass state
-byper s                # One-line status summary
-byper p                # Hardware power rails (SoC, DRAM, PMIC, cells)
-byper json             # Telemetry snapshot formatted as JSON
-byper mon              # Continuous timestamped stream (non-TTY friendly)
-byper mon --export     # Write the session log to the Desktop
-byper lpm on|off       # Low Power Mode
-byper caffeinate       # Hold the display and idle sleep (on|off)
-byper lid on|off       # Disable or restore system sleep, the switch behind the lid condition
-byper logger           # Continuous CSV session log on the Desktop
-byper auto             # Automation settings (plug, login, display, auto LPM)
-byper auto run         # Run the automations until interrupted
-byper help             # Command usage
+byper                                  # Interactive real-time TUI monitor
+byper on                               # Engage charge bypass (plugged in)
+byper off                              # Resume standard charging
+byper t                                # Toggle bypass state
+byper s                                # One-line status summary
+byper p                                # Hardware power rails (SoC, DRAM, PMIC, cells)
+byper json [power]                     # Telemetry snapshot (or rails) formatted as JSON
+byper mon [--export]                   # Continuous timestamped stream (--export writes Desktop log)
+byper lpm on|off                       # Low Power Mode
+byper caffeinate on|off                # Manual display and idle sleep hold
+byper caffeinate bypass|lid|charger on|off  # Condition-based sleep holds
+byper caffeinate app <bundle-id>|off   # Hold sleep while a specific app is frontmost
+byper caffeinate status                # Show caffeinate state and armed conditions
+byper lid on|off                       # Disable or restore system sleep (switch behind lid condition)
+byper lid status                       # Show lid sleep switch state
+byper logger [--quiet]                 # Continuous CSV session log on the Desktop
+byper auto                             # Automation settings (plug, login, display, auto LPM)
+byper auto run [--quiet] [--force]     # Run the automations until interrupted
+byper auto plug|login|display|off-on-exit on|off  # Toggle one automation
+byper auto lpm add|remove|list|clear [bundle-id]  # Per-app Low Power Mode
+byper help                             # Command usage
 ```
 
 ---
@@ -175,7 +155,7 @@ Or grab `byper-installer-<version>.pkg` from [Releases](https://github.com/Unnid
 
 ## How to uninstall
 
-Run the .pkg and choose `Uninstall` (its postinstall removes every trace, including settings), or remove the paths in [Project layout](#project-layout) by hand and clear `~/Library/{Preferences/com.gefaass.byper.plist, Caches/com.gefaass.byper, Saved Application State/com.gefaass.byper.savedState}`.
+Run the .pkg and choose `Uninstall` (its postinstall removes every trace, including settings), run `brew uninstall --cask --zap byper`, or remove the paths in [Project layout](#project-layout) by hand and clear `~/Library/{Preferences/com.gefaass.byper.plist, Caches/com.gefaass.byper, HTTPStorages/com.gefaass.byper, Saved Application State/com.gefaass.byper.savedState}`.
 
 ---
 
@@ -197,8 +177,9 @@ pkg/                    package builder scripts (preinstall keeps settings;
                         uninstall-postinstall is a complete uninstaller)
 completions/            Zsh and Bash shell completion
 docs/                   architecture, install, troubleshooting, limitations, releasing, handoff
-docs/images/            screenshots used by this README
-.github/workflows/      build.yml (manual build, package, release), ci.yml (PR checks)
+docs/images/            menu bar icon showcase
+docs/ui/                UI screenshots and feature walkthrough
+.github/                workflows, issue templates and PR template
 ```
 
 Installed paths:
@@ -211,6 +192,12 @@ Installed paths:
 | `/usr/local/share/zsh/site-functions/_byper`, `_byp` | Zsh completions |
 | `/usr/local/share/bash-completion/completions/byper`, `byp` | Bash completions |
 | `/Applications/byper.app` | Menu bar app |
+
+---
+
+## License
+
+Released under the [MIT License](LICENSE).
 
 ---
 
