@@ -40,9 +40,9 @@ struct RenderPill {
         let appearanceName: NSAppearance.Name = (args[4] == "dark") ? .darkAqua : .aqua
         let scale: CGFloat = args.count > 5 ? (CGFloat(Double(args[5]) ?? 2)) : 2
 
-        // The icon is 12 pt tall in the menu bar, in a 30 x 14 design space.
+        // The icon is 12 pt tall in the menu bar, in a 25.5 x 12 design space.
         let pointHeight: CGFloat = 12
-        let pointWidth = pointHeight * 30.0 / 14.0
+        let pointWidth = pointHeight * 25.5 / 12.0
         let pxW = Int((pointWidth * scale).rounded())
         let pxH = Int((pointHeight * scale).rounded())
 

@@ -299,24 +299,26 @@ constant there so the value stays in one place. The current values:
 `BatteryPillIcon.swift` draws the icon natively. There are no PNGs and there
 should not be any again.
 
-- Design space 30 x 14, drawn at 12pt.
-- Body 27 x 14, corner radius 4.75.
-- Nub: x 28.3 to 30.035, y 4.65 to 9.35, a superellipse on the right (exponent
-  1.64, 0.071 shoulder), flat left, 1.3 clear of the body.
-- Digit ink height 8.4, font size derived from the font's cap height (about
-  11.92), centred on the ink bounding box, not the line box.
-- Fill edge `round(23.14 * level / 100)` points, so it lands on the same column
+- Design space 25.5 x 12, drawn at 12pt (51 x 24 px at 2x).
+- Body 23 x 12, continuous squircle corner radius 3.88.
+- Nub: x 24 to 25.5, y 4 to 8 (3 x 8 px at 2x), a superellipse on the right
+  (exponent 1.64, 0.06 shoulder), flat left, 1 pt clear of the body.
+- Font: SF Pro Semibold at 10.4 pt with -0.50 tracking (scaled down
+  proportionally with the bolt when 3 digits plus bolt exceed 85 percent of
+  body width), centred vertically on cap height.
+- Charging state draws a vector lightning bolt (5 x 8 pt, 1 pt after the
+  digits), centred together with the digits inside the body.
+- Fill edge `round(23.0 * level / 100)` points, so it lands on the same column
   as the system battery.
-- Track opacity 0.425 on a light idle bar, 0.450 on a dark one, 0.20 for the
-  coloured pills. Nub 0.55.
+- Track opacity 0.425 on a light idle bar, 0.20 on a light coloured bar, and
+  0.50 on a dark bar (idle and coloured). Nub 0.58.
 - Base ink black at 0.91 alpha, paper white at 0.946 alpha.
 - Mode colours: charging `#30D158`, bypass `#DC8038`, low power `#FFD60A`, low
   battery `#FF453A`.
 - The track and nub use the menu bar ink. The mode colour only fills the
   charge.
-- The number uses the menu bar text colour: black on a light bar, white on a
-  dark one. The idle pill is the exception, where the number is a knockout at
-  0.85.
+- The coloured pills draw digits (and the charging bolt) in dark ink across
+  both the charge and the track. The idle pill knocks the number out at 0.85.
 
 The drawing handler reads `NSAppearance.currentDrawing()` to decide light or
 dark. `AppDelegate` observes `button.effectiveAppearance`, filters to
