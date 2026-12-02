@@ -1,6 +1,6 @@
 # Contributing to byper
 
-Thank you for helping improve byper. Please read [docs/handoff.md](docs/handoff.md) and [docs/architecture.md](docs/architecture.md) before modifying code, and follow our [Code of Conduct](CODE_OF_CONDUCT.md).
+Thank you for helping improve byper. Please read [docs/handoff.md](docs/handoff.md) and [docs/architecture.md](docs/architecture.md) before modifying code.
 
 ## Requirements
 
