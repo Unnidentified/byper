@@ -1,0 +1,46 @@
+name: Bug report
+description: Report a bug in byper CLI or byper.app
+title: "[Bug]: "
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for reporting an issue. Please check [docs/troubleshooting.md](https://github.com/Unnidentified/byper/blob/main/docs/troubleshooting.md) and [docs/limitations.md](https://github.com/Unnidentified/byper/blob/main/docs/limitations.md) first, especially for SIP (`csrutil enable --without debug`) and SUID permissions.
+  - type: textarea
+    id: description
+    attributes:
+      label: What happened?
+      description: A clear description of the bug and what you expected instead.
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+      placeholder: |
+        1. Connect charger and run `byper on`
+        2. Observe menu bar icon / output
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: byper version
+      description: Output of `byper --help | head -n 1`
+      placeholder: "3.2.3"
+    validations:
+      required: true
+  - type: input
+    id: environment
+    attributes:
+      label: Mac model and macOS version
+      placeholder: "MacBook Pro M3 Pro, macOS 26.x"
+    validations:
+      required: true
+  - type: textarea
+    id: diagnostics
+    attributes:
+      label: Diagnostics output
+      description: Paste output from `byper s`, `ls -la /usr/local/bin/byper /Applications/byper.app/Contents/Resources/byper`, and `csrutil status` (remove any serial numbers if desired).
+      render: bash

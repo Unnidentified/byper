@@ -1,0 +1,8 @@
+blank_issues_enabled: true
+contact_links:
+  - name: Security Vulnerability
+    url: https://github.com/Unnidentified/byper/security/advisories/new
+    about: Report security issues privately instead of opening a public issue.
+  - name: Troubleshooting and Limitations
+    url: https://github.com/Unnidentified/byper/blob/main/docs/troubleshooting.md
+    about: Common fixes for SIP, SUID permissions, and PowerUIAgent debounce.
