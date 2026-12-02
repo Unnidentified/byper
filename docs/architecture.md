@@ -194,10 +194,11 @@ Swift sources explicitly, so a new file has to be added to `SWIFT_SRC`.
 
 ### The menu bar icon
 
-The icon is drawn natively in `BatteryPillIcon.swift`. It is a 30 x 14 design
-space scaled to 12pt, with a 27 x 14 body and a D-shaped nub. The idle pill
-knocks the level out at 0.85; the coloured pills draw it in the menu bar text
-colour.
+The icon is drawn natively in `BatteryPillIcon.swift`. It uses a 25.5 x 12
+design space at 12pt, with a 23 x 12 continuous-corner body, a D-shaped nub,
+SF Pro Semibold digits, and a charging bolt when charging. The idle pill knocks
+the level out at 0.85; the coloured pills draw the content in dark ink across
+both the charge and the track.
 The drawing handler reads `NSAppearance.currentDrawing()` to decide whether the
 menu bar is light or dark. The status item button's `effectiveAppearance` drives
 the refresh when the wallpaper changes.

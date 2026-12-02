@@ -6,13 +6,13 @@
 import AppKit
 import CoreText
 
-/// Menu bar battery icon: a rounded pill whose fill tracks the charge level,
-/// a detached D-shaped terminal nub, and the level punched out of the pill.
+/// Menu bar battery icon: a continuous-corner pill whose fill tracks the charge
+/// level, a detached D-shaped terminal nub, and the level (plus a charging bolt
+/// when charging) drawn inside.
 ///
-/// Everything is drawn in a 30 x 14 design space (body 27 x 14) that matches
-/// the system battery, so the two sit at the same size in the menu bar. The
-/// number is a hole rather than a drawn colour, which keeps the icon
-/// monochrome: one ink at two opacities, the way a template image reads.
+/// Everything is drawn in a 25.5 x 12 design space (body 23 x 12, 1 pt gap,
+/// 1.5 pt nub) that matches the system battery at 12 pt menu bar height, so the
+/// two sit at the same size and pixel boundaries in the menu bar.
 enum BatteryPillIcon {
     /// What the pill reports. Declaration order is precedence: the first
     /// matching case wins, so charging outranks bypass outranks low power.
@@ -23,59 +23,40 @@ enum BatteryPillIcon {
         case idle
     }
 
-    private static let designWidth: CGFloat = 30
-    private static let designHeight: CGFloat = 14
-    private static let bodyWidth: CGFloat = 27
-    /// Corner radius of the body, in design units. The system battery's corner
-    /// measures 8.15 px at 2x, which is 4.075 pt, and one design unit is
-    /// 12/14 pt, so 4.075 / (12/14) = 4.75 units. This single value drives all
-    /// three places the body curve appears: the outline path, the clip that the
-    /// track and the charge share, and the digit knockout clip. They all take
-    /// the one path built from it in `draw`, so they cannot drift apart.
-    private static let cornerRadius: CGFloat = 4.75
-    /// Track alpha in the idle pill. The system battery's track measures
-    /// 134.1 on a 233 bar, which is 0.425 of the bar, so the track is the same
-    /// ink as the charge at a little under half strength. At 0.44 the track
-    /// read 133.5 against the system's 136.8 on a 238 bar.
+    private static let designWidth: CGFloat = 25.5
+    private static let designHeight: CGFloat = 12.0
+    private static let bodyWidth: CGFloat = 23.0
+    /// Continuous corner radius of the body in 12 pt design units (7.76 px at
+    /// 2x). Matches the system battery's continuous squircle corner curve.
+    private static let cornerRadius: CGFloat = 3.88
+    /// Track alpha in the light-bar idle pill.
     private static let trackOpacity: CGFloat = 0.425
-    /// Track alpha on a dark menu bar only. The system's dark track measures
-    /// 0.450 of the bar, so the dark side needs its own value and the light
-    /// bars keep 0.425. Read only when darkMenuBar is true.
-    private static let darkTrackOpacity: CGFloat = 0.450
-    private static let colouredTrackOpacity: CGFloat = 0.20
-    private static let nubOpacity: CGFloat = 0.55
+    /// Track alpha on a dark menu bar (idle and coloured states). Measured off
+    /// the system battery at 2x (~116 to 120 on a dark bar), which keeps dark
+    /// digits legible across both the coloured fill and the track without
+    /// splitting a digit across two inks.
+    private static let darkTrackOpacity: CGFloat = 0.50
+    private static let lightColouredTrackOpacity: CGFloat = 0.20
+    private static let nubOpacity: CGFloat = 0.58
 
-    /// How much of the pill the number removes. The system battery's knockout
-    /// is not a full cut: its brightest hole measures 205 on a 238 bar and 161
-    /// on a 187 bar, which is 0.85 of whatever sits underneath, so a little of
-    /// the fill stays in the hole and the strokes read softer than a clean
-    /// punch. A full cut measured 238 and 187, which is the bar itself.
+    /// How much of the pill the idle knockout removes. Matches the system
+    /// battery's 0.85 punch rather than a full 1.00 cut.
     private static let knockoutAlpha: CGFloat = 0.85
 
-    /// Digit ink height, measured off the system battery at 2x.
-    private static let digitHeight: CGFloat = 8.4
-    /// The status item draws the image one device pixel higher than the same
-    /// image drawn into a bitmap context, so the baseline carries a one pixel
-    /// offset to land where the system battery sits.
-    private static let baselineNudgePx: CGFloat = 1
-    /// The number never takes more than this share of the body, so three
-    /// digits shrink instead of running into the rounded ends.
-    private static let maxDigitWidthRatio: CGFloat = 0.8
+    /// Base font size and tracking for SF Pro Semibold in the 12 pt design
+    /// space, matched to the system battery's 15 px glyph height at 2x.
+    private static let baseFontSize: CGFloat = 10.4
+    private static let baseKern: CGFloat = -0.50
+    /// Charging bolt dimensions and gap after the percentage digits, matched to
+    /// the system battery's 10 x 16 px bolt and 2 px gap at 2x.
+    private static let baseBoltWidth: CGFloat = 5.0
+    private static let baseBoltHeight: CGFloat = 8.0
+    private static let baseBoltGap: CGFloat = 1.00
+    /// Maximum share of the body width that digits (plus bolt when charging)
+    /// may occupy before scaling down proportionally (e.g. "100" + bolt).
+    private static let maxContentWidthRatio: CGFloat = 0.85
 
-    // The base fill is black at 91% rather than a flat hex, so it picks up the
-    // wallpaper tint through the menu bar material the way the system icon
-    // does. The state colours are the ones the popover already uses.
-    //
-    // 91 is measured, not guessed. The system battery's charged end sits at
-    // 8.6% of the bar: 20.4 on a 238 bar and 16.0 on a 187 bar, which is an
-    // ink alpha of 0.914. The icon used to read 9.3 and 7.3 because the track
-    // was painted under the charge and the two alphas compounded; see the
-    // track fill in `draw`.
     private static let ink = NSColor.black.withAlphaComponent(0.91)
-    /// Ink alpha on a dark menu bar only. The system's dark ink measures 0.946
-    /// of the bar, more opaque than the 0.91 the light bar needs, so the dark
-    /// side carries its own value and the light bars do not move. Read only
-    /// when darkMenuBar is true.
     private static let darkInkAlpha: CGFloat = 0.946
     private static let paper = NSColor.white.withAlphaComponent(darkInkAlpha)
     private static let chargingGreen = NSColor(srgbRed: 0x30 / 255, green: 0xD1 / 255, blue: 0x58 / 255, alpha: 1)
@@ -83,8 +64,7 @@ enum BatteryPillIcon {
     private static let lowPowerGold = NSColor(srgbRed: 0xFF / 255, green: 0xD6 / 255, blue: 0x0A / 255, alpha: 1)
     private static let lowBatteryRed = NSColor(srgbRed: 0xFF / 255, green: 0x45 / 255, blue: 0x3A / 255, alpha: 1)
 
-    /// Height 12 matches the system battery pill in the menu bar. The design
-    /// space is 30 x 14, so the default scale is 12/14.
+    /// Height 12 matches the system battery pill in the menu bar.
     ///
     /// The menu bar brightness is read from the appearance the drawing handler
     /// runs under, not from a parameter: the bar follows the wallpaper, and
@@ -103,10 +83,6 @@ enum BatteryPillIcon {
             ctx.saveGState()
             ctx.scaleBy(x: rect.width / designWidth, y: rect.height / designHeight)
             ctx.setShouldAntialias(true)
-            // Device pixels per point, read off the context rather than
-            // assumed to be 2. The context is scaled to design units, so one
-            // design unit is ctm.a device pixels and one point is
-            // designHeight / height design units.
             let pxPerPoint = abs(ctx.ctm.a) * designHeight / height
             draw(clamped, state: state, darkMenuBar: isDarkMenuBar,
                  pxPerPoint: pxPerPoint, in: ctx)
@@ -144,36 +120,18 @@ enum BatteryPillIcon {
         }
 
         let body = CGRect(x: 0, y: 0, width: bodyWidth, height: designHeight)
-        // One path, one radius. The outline, the track and charge clip below,
-        // and the digit knockout clip in drawNumber all use this same path, so
-        // the three curves stay in sync by construction.
-        let bodyPath = CGPath(roundedRect: body, cornerWidth: cornerRadius, cornerHeight: cornerRadius, transform: nil)
+        let bodyPath = continuousRoundedRect(rect: body, cornerRadius: cornerRadius)
 
-        // The system battery steps its fill instead of moving linearly: at 41,
-        // 42 and 43 percent the edge sits on the same pixel. The step is one
-        // point, not one design unit, so the edge is worked out in device
-        // pixels and converted back to design units for the fill rect.
         let pxPerUnit = abs(ctx.ctm.a)
         let chargeWidth = chargeEdgePx(level: level,
                                        bodyWidthPx: bodyWidth * pxPerUnit,
                                        pxPerPoint: pxPerPoint) / pxPerUnit
 
         // Track and charge share one clip so the fill keeps the rounded left
-        // edge at low levels instead of squaring off. The track is the menu
-        // bar ink, not a tint of the mode colour: the system battery keeps a
-        // neutral grey track behind a green or yellow charge. The coloured
-        // states use a lighter track than the idle pill, which is what the
-        // system battery does.
-        //
-        // The track is painted only where the charge is not. Painting it
-        // across the whole body and then laying the charge on top compounds
-        // the two alphas, and in the idle state both are translucent:
-        // 1 - (1 - 0.44) x (1 - 0.93) = 0.96, which is darker than the system
-        // battery's 0.91. Measured on a 238 bar the charged end read 9.3 with
-        // the track underneath and 16.8 with it kept out, against the system's
-        // 20.4, so the compounding was the whole of the error. The coloured
-        // states fill opaquely and were never affected.
-        let trackAlpha = isColoured ? colouredTrackOpacity
+        // edge at low levels. The track is painted only where the charge is
+        // not, avoiding double-alpha compounding in the idle state.
+        let trackAlpha = isColoured
+            ? (darkMenuBar ? darkTrackOpacity : lightColouredTrackOpacity)
             : (darkMenuBar ? darkTrackOpacity : trackOpacity)
         ctx.saveGState()
         ctx.addPath(bodyPath)
@@ -193,75 +151,91 @@ enum BatteryPillIcon {
         ctx.fillPath()
         ctx.restoreGState()
 
-        // The number's ink. The idle pill punches the number out, because there
-        // the pill itself is the ink and the menu bar shows through the hole.
-        //
-        // The coloured states draw the number instead, and each side of the
-        // charge edge takes the ink that stays legible on top of it. All four
-        // mode colours are bright, so white loses on every one of them: 1.4 to
-        // 1 on the low power gold and 3.4 to 1 at best on the low battery red,
-        // against a 4.5 to 1 floor. `ink` clears the floor on all four, 6.2 to
-        // 1 on the worst of them. The track wants the opposite ink, the menu
-        // bar text colour, which measures 6.4 to 1 or better on a dark bar
-        // where black manages 3.3. On a light bar base is already ink, so both
-        // sides resolve to the same colour and the light bar is untouched. Only
-        // the dark bar changes, and there only where the number meets a
-        // coloured charge.
-        // The ink only changes across the edge on a dark bar, where the charge
-        // wants black and the track wants the menu bar text colour. On a light
-        // bar base is ink, so both sides resolve to the same colour: one pass
-        // draws exactly what the icon drew before the split existed, and the
-        // light bar cannot drift by even a rounding step.
-        let numberInk: NumberInk
-        if !isColoured {
-            numberInk = .knockout
-        } else if darkMenuBar {
-            numberInk = .split(edge: chargeWidth, overFill: ink, overTrack: base)
-        } else {
-            numberInk = .solid(base)
-        }
-        drawNumber(level, in: ctx, body: bodyPath, ink: numberInk)
+        drawContent(level, showBolt: state == .charging, isColoured: isColoured,
+                    in: ctx, body: bodyPath)
     }
 
-    /// Where the charge ends, in device pixels, quantised the way the system
-    /// battery quantises it.
-    ///
-    /// The system snaps the fill to the point grid, not to the pixel grid. At
-    /// 2x that means every stock edge is even, and measured off the system
-    /// battery the edge is 24 px at 50 percent, 30 at 65, 34 at 75 and 38 at
-    /// 81. Those are round(level / 100 x 23.14 pt) x 2, where 23.14 pt is the
-    /// body's width in points. Rounding in device pixels instead gives 23, 30,
-    /// 35 and 37, which misses three of the four, and flooring gives 23, 29,
-    /// 34 and 37, which misses three as well. The scale comes from the drawing
-    /// context, so the same rule holds at 1x and 3x.
-    ///
-    /// This is the only place the rule lives. Change the rounding here and the
-    /// whole icon follows.
+    /// Where the charge ends, in device pixels, snapped to the point grid to
+    /// match the system battery fill quantization.
     private static func chargeEdgePx(level: Int, bodyWidthPx: CGFloat,
                                      pxPerPoint: CGFloat) -> CGFloat {
         (bodyWidthPx * CGFloat(level) / 100 / pxPerPoint).rounded() * pxPerPoint
     }
 
-    /// Terminal nub: a D shape, flat on the left, fully rounded on the right.
-    /// The height, the left edge and the 1.3 unit gap to the body are the ones
-    /// the icon already had; only the right side changed. A rounded rect with
-    /// a small radius reads as a rectangle, and a plain ellipse is too wide at
-    /// the top and bottom rows and too narrow in the middle, so the right side
-    /// is a superellipse. Exponent 1.64 with a 0.071 unit flat shoulder is what
-    /// the system battery's nub measures at 2x, cell for cell.
+    /// Continuous squircle rounded rectangle path matching SwiftUI/UIKit
+    /// continuous corners without depending on SwiftUI at render time.
+    private static func continuousRoundedRect(rect: CGRect, cornerRadius: CGFloat) -> CGPath {
+        let limit = min(rect.width, rect.height) / 2.0
+        let cr = min(cornerRadius, limit)
+        let a = min(1.52866483 * cr, limit)
+        let s = a / 1.52866483
+        let c1 = 1.08849323 * s
+        let c2 = 0.86840689 * s
+        let p1x = 0.66993427 * s
+        let p1y = 0.06549600 * s
+        let c3x = 0.37282392 * s
+        let c3y = 0.16906013 * s
+
+        let x0 = rect.minX, x1 = rect.maxX
+        let y0 = rect.minY, y1 = rect.maxY
+        let path = CGMutablePath()
+        path.move(to: CGPoint(x: x0 + a, y: y0))
+        path.addLine(to: CGPoint(x: x1 - a, y: y0))
+        path.addCurve(to: CGPoint(x: x1 - p1x, y: y0 + p1y),
+                      control1: CGPoint(x: x1 - c1, y: y0),
+                      control2: CGPoint(x: x1 - c2, y: y0))
+        path.addCurve(to: CGPoint(x: x1 - p1y, y: y0 + p1x),
+                      control1: CGPoint(x: x1 - c3x, y: y0 + c3y),
+                      control2: CGPoint(x: x1 - c3y, y: y0 + c3x))
+        path.addCurve(to: CGPoint(x: x1, y: y0 + a),
+                      control1: CGPoint(x: x1, y: y0 + c2),
+                      control2: CGPoint(x: x1, y: y0 + c1))
+        path.addLine(to: CGPoint(x: x1, y: y1 - a))
+        path.addCurve(to: CGPoint(x: x1 - p1y, y: y1 - p1x),
+                      control1: CGPoint(x: x1, y: y1 - c1),
+                      control2: CGPoint(x: x1, y: y1 - c2))
+        path.addCurve(to: CGPoint(x: x1 - p1x, y: y1 - p1y),
+                      control1: CGPoint(x: x1 - c3y, y: y1 - c3x),
+                      control2: CGPoint(x: x1 - c3x, y: y1 - c3y))
+        path.addCurve(to: CGPoint(x: x1 - a, y: y1),
+                      control1: CGPoint(x: x1 - c2, y: y1),
+                      control2: CGPoint(x: x1 - c1, y: y1))
+        path.addLine(to: CGPoint(x: x0 + a, y: y1))
+        path.addCurve(to: CGPoint(x: x0 + p1x, y: y1 - p1y),
+                      control1: CGPoint(x: x0 + c1, y: y1),
+                      control2: CGPoint(x: x0 + c2, y: y1))
+        path.addCurve(to: CGPoint(x: x0 + p1y, y: y1 - p1x),
+                      control1: CGPoint(x: x0 + c3x, y: y1 - c3y),
+                      control2: CGPoint(x: x0 + c3y, y: y1 - c3x))
+        path.addCurve(to: CGPoint(x: x0, y: y1 - a),
+                      control1: CGPoint(x: x0, y: y1 - c2),
+                      control2: CGPoint(x: x0, y: y1 - c1))
+        path.addLine(to: CGPoint(x: x0, y: y0 + a))
+        path.addCurve(to: CGPoint(x: x0 + p1y, y: y0 + p1x),
+                      control1: CGPoint(x: x0, y: y0 + c1),
+                      control2: CGPoint(x: x0, y: y0 + c2))
+        path.addCurve(to: CGPoint(x: x0 + p1x, y: y0 + p1y),
+                      control1: CGPoint(x: x0 + c3y, y: y0 + c3x),
+                      control2: CGPoint(x: x0 + c3x, y: y0 + c3y))
+        path.addCurve(to: CGPoint(x: x0 + a, y: y0),
+                      control1: CGPoint(x: x0 + c2, y: y0),
+                      control2: CGPoint(x: x0 + c1, y: y0))
+        path.closeSubpath()
+        return path
+    }
+
+    /// Terminal nub: a D shape, flat on the left, superellipse (exponent 1.64)
+    /// on the right, spanning 4 x 1.5 pt after a 1 pt gap.
     private static func nubPath() -> CGPath {
-        let left: CGFloat = bodyWidth + 1.3
-        let bottom: CGFloat = 4.65
-        let top: CGFloat = 9.35
-        let width: CGFloat = 1.735
-        let shoulder: CGFloat = 0.071
+        let left: CGFloat = bodyWidth + 1.0
+        let bottom: CGFloat = 4.0
+        let top: CGFloat = 8.0
+        let width: CGFloat = 1.5
+        let shoulder: CGFloat = 0.06
         let exponent: CGFloat = 1.64
 
         let path = CGMutablePath()
         path.move(to: CGPoint(x: left, y: bottom))
-        // Walk the right side from the bottom shoulder to the top one. The
-        // curve is a superellipse, so it is sampled rather than built from
-        // arcs; 48 steps is far finer than the 3 px the nub is wide at 2x.
         let steps = 48
         for i in 0...steps {
             let t = CGFloat(i) / CGFloat(steps)
@@ -276,120 +250,91 @@ enum BatteryPillIcon {
         return path
     }
 
-    /// How the number is inked.
-    ///
-    /// `knockout` punches it out of the body, so the menu bar shows through it.
-    /// `solid` draws it in one ink, for a bar where the charge and the track
-    /// want the same one. `split` draws it, cutting the glyph at the charge
-    /// edge: everything left of the edge is inked for the charge, everything
-    /// right of it for the track. A digit that straddles the edge is therefore
-    /// drawn twice, once per side, which is what keeps every pixel of it
-    /// legible. Picking one ink for a straddling digit cannot do that: whichever
-    /// way it goes, the part over the other surface lands at 1.4 to 3.4 to 1.
-    private enum NumberInk {
-        case knockout
-        case solid(NSColor)
-        case split(edge: CGFloat, overFill: NSColor, overTrack: NSColor)
+    /// Charging lightning bolt path matched to SF Symbols bolt.fill proportions
+    /// with slightly blunted top/bottom tips so both endpoints stay crisp at 2x.
+    private static func boltPath(in rect: CGRect) -> CGPath {
+        let pts: [(CGFloat, CGFloat)] = [
+            (0.64, 1.00),
+            (0.75, 1.00),
+            (0.56, 0.58),
+            (1.00, 0.58),
+            (0.35, 0.00),
+            (0.24, 0.00),
+            (0.44, 0.42),
+            (0.00, 0.42),
+        ]
+        let path = CGMutablePath()
+        path.move(to: CGPoint(x: rect.minX + pts[0].0 * rect.width,
+                              y: rect.minY + pts[0].1 * rect.height))
+        for i in 1..<pts.count {
+            path.addLine(to: CGPoint(x: rect.minX + pts[i].0 * rect.width,
+                                     y: rect.minY + pts[i].1 * rect.height))
+        }
+        path.closeSubpath()
+        return path
     }
 
-    /// Draws the level. A knockout punches it out of the pill so the menu
-    /// bar shows through; a split draws it on top of the fill, one ink on the
-    /// charge side of `edge` and another on the track side.
-    private static func drawNumber(_ level: Int, in ctx: CGContext, body: CGPath, ink: NumberInk) {
+    /// Draws the percentage digits (and charging bolt when `showBolt` is true),
+    /// centered as a group inside `bodyWidth` and scaled uniformly if needed.
+    private static func drawContent(_ level: Int, showBolt: Bool, isColoured: Bool,
+                                    in ctx: CGContext, body: CGPath) {
         let text = "\(level)"
-        let font = numberFont(for: text)
-        func glyphLine(_ color: NSColor) -> CTLine {
+        func glyphLine(_ font: NSFont, _ kern: CGFloat, _ color: NSColor) -> CTLine {
             CTLineCreateWithAttributedString(NSAttributedString(string: text, attributes: [
                 .font: font,
-                .foregroundColor: color
+                .foregroundColor: color,
+                .kern: kern
             ]))
         }
-        // The knockout alpha rides on the attributed colour, so the probe line
-        // carries it even though the split passes ignore it.
-        let line = glyphLine(NSColor.black.withAlphaComponent(knockoutAlpha))
 
-        // Centre the ink, not the line box. Digits have no descender, so the
-        // line box centre sits below the visual centre and the number reads
-        // low in the pill.
+        let probeFont = NSFont.systemFont(ofSize: baseFontSize, weight: .semibold)
+        let probeBounds = CTLineGetBoundsWithOptions(
+            glyphLine(probeFont, baseKern, .black), .useGlyphPathBounds
+        )
+        guard probeBounds.width > 0, probeBounds.height > 0 else { return }
+
+        let probeTotalWidth = probeBounds.width + (showBolt ? (baseBoltGap + baseBoltWidth) : 0)
+        let maxContentWidth = bodyWidth * maxContentWidthRatio
+        let fitScale = probeTotalWidth > maxContentWidth ? (maxContentWidth / probeTotalWidth) : 1.0
+
+        let font = NSFont.systemFont(ofSize: baseFontSize * fitScale, weight: .semibold)
+        let kern = baseKern * fitScale
+        let boltW = baseBoltWidth * fitScale
+        let boltH = baseBoltHeight * fitScale
+        let boltGap = baseBoltGap * fitScale
+
+        let glyphColor = isColoured ? ink : NSColor.black.withAlphaComponent(knockoutAlpha)
+        let line = glyphLine(font, kern, glyphColor)
         let inkBounds = CTLineGetBoundsWithOptions(line, .useGlyphPathBounds)
-        guard inkBounds.width > 0, inkBounds.height > 0 else { return }
+        let totalWidth = inkBounds.width + (showBolt ? (boltGap + boltW) : 0)
+        let startX = (bodyWidth - totalWidth) / 2.0
 
-        // CoreText snaps the glyph raster to the device pixel grid, so a
-        // sub-pixel target lands on whichever side of the snap the context
-        // happens to fall. Work in device pixels, read the scale from the ctm
-        // rather than assuming 2, and put the baseline in the middle of a snap
-        // step so the result does not depend on the context. The centre comes
-        // from the font's cap height rather than the string's ink box, because
-        // the ink box shifts with the digits and would move the baseline
-        // between levels.
+        // Align cap height vertically in designHeight on the device-pixel grid.
         let scaleY = abs(ctx.ctm.d)
-        let targetBaselinePx = (designHeight / 2 - font.capHeight / 2) * scaleY + baselineNudgePx
-        let baselinePx = targetBaselinePx.rounded(.up) - 0.5
+        let baselinePx = ((designHeight - font.capHeight) / 2.0 * scaleY).rounded()
 
-        // One pass, clipped to the body and optionally to one side of the
-        // charge edge. The two split passes take complementary clips, so the
-        // boundary between them is a single antialiased seam rather than an
-        // overlap that would composite the two inks on top of each other.
-        func pass(_ glyph: CTLine, blend: CGBlendMode, side: CGRect?) {
-            ctx.saveGState()
-            ctx.addPath(body)
-            ctx.clip()
-            if let side = side {
-                ctx.clip(to: side)
-            }
-            // The menu bar hands the drawing handler a context with font smoothing
-            // on, which spreads a one pixel stem over its neighbours and drops the
-            // peak coverage to about 86 percent. The system battery draws its
-            // digits with plain antialiasing, so the holes read as solid. Turn
-            // smoothing off so the raster matches the system glyphs.
-            ctx.setShouldSmoothFonts(false)
-            ctx.setAllowsFontSmoothing(false)
-            ctx.setShouldSubpixelPositionFonts(false)
-            ctx.setShouldSubpixelQuantizeFonts(false)
-            ctx.setBlendMode(blend)
-            ctx.textPosition = CGPoint(
-                x: bodyWidth / 2 - inkBounds.midX,
-                y: baselinePx / scaleY
+        ctx.saveGState()
+        ctx.addPath(body)
+        ctx.clip()
+        ctx.setShouldSmoothFonts(true)
+        ctx.setAllowsFontSmoothing(true)
+        ctx.setShouldSubpixelPositionFonts(true)
+        ctx.setShouldSubpixelQuantizeFonts(true)
+        ctx.setBlendMode(isColoured ? .normal : .destinationOut)
+        ctx.textPosition = CGPoint(x: startX - inkBounds.minX, y: baselinePx / scaleY)
+        CTLineDraw(line, ctx)
+
+        if showBolt {
+            let boltRect = CGRect(
+                x: startX + inkBounds.width + boltGap,
+                y: (designHeight - boltH) / 2.0,
+                width: boltW,
+                height: boltH
             )
-            CTLineDraw(glyph, ctx)
-            ctx.restoreGState()
+            ctx.setFillColor(glyphColor.cgColor)
+            ctx.addPath(boltPath(in: boltRect))
+            ctx.fillPath()
         }
-
-        switch ink {
-        case .knockout:
-            pass(line, blend: .destinationOut, side: nil)
-        case let .solid(color):
-            pass(glyphLine(color), blend: .normal, side: nil)
-        case let .split(edge, overFill, overTrack):
-            pass(glyphLine(overTrack), blend: .normal,
-                 side: CGRect(x: edge, y: 0, width: bodyWidth - edge, height: designHeight))
-            pass(glyphLine(overFill), blend: .normal,
-                 side: CGRect(x: 0, y: 0, width: edge, height: designHeight))
-        }
-    }
-
-    /// SF Pro at regular weight with proportional figures, which is what the
-    /// system battery uses: its "1" is narrower than its "4", so "41" comes out
-    /// narrower than "44". The size is derived from the font's own cap height
-    /// so the digit ink lands on `digitHeight`, then trimmed if three digits
-    /// would run wider than the body allows.
-    private static func numberFont(for text: String) -> NSFont {
-        let probeSize: CGFloat = 100
-        let probe = NSFont.systemFont(ofSize: probeSize, weight: .regular)
-        let capRatio = probe.capHeight / probeSize
-        var size = digitHeight / capRatio
-
-        let maxWidth = bodyWidth * maxDigitWidthRatio
-        let width = inkWidth(of: text, font: NSFont.systemFont(ofSize: size, weight: .regular))
-        if width > maxWidth {
-            size *= maxWidth / width
-        }
-        return NSFont.systemFont(ofSize: size, weight: .regular)
-    }
-
-    private static func inkWidth(of text: String, font: NSFont) -> CGFloat {
-        let attributed = NSAttributedString(string: text, attributes: [.font: font])
-        let line = CTLineCreateWithAttributedString(attributed)
-        return CTLineGetBoundsWithOptions(line, .useGlyphPathBounds).width
+        ctx.restoreGState()
     }
 }
