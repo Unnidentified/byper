@@ -379,8 +379,8 @@ automations are driven.
 - `src/app/Info.plist` and the `BYPER_VERSION` default in `pkg/build_pkg.sh` are
   both `3.2.2`. They used to drift apart. Bump them together. The CLI reads
   `CFBundleShortVersionString` at build time, so it has no version of its own.
-- `Casks/byper.rb` is `3.2.1` and carries the `byper-installer-3.2.1.pkg`
-  sha256, `cd113368698c5bea9b8463f7493c7fa6e88ff2ac47c8c4cc4ade0465ad669ace`.
+- `Casks/byper.rb` is `3.2.2` and carries the `byper-installer-3.2.2.pkg`
+  sha256, `3482b63e2127c1037845ae5771c72392774e0d38071dd346f138c60dc6f774b4`.
   It tracks stable releases, so it lags during a beta or rc cycle.
 - CI is `.github/workflows/ci.yml`: `changes` (diff filter), `checks` (PR title,
   shell syntax and shellcheck, plist, cask, version sources, Makefile sources,
