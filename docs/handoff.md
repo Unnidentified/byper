@@ -370,19 +370,21 @@ automations are driven.
 
 ## Current state
 
-- `main` is past the merge of PR #60, the menu bar digit legibility fix.
-- The latest stable release is `v3.2.2`. Assets:
-  `byper-installer-3.2.2.pkg`, `byper-installer-3.2.2.dmg` and
+- `main` is past the merge of PR #63 (menu bar pill alignment and charging bolt)
+  and PR #64 (updated menu bar icon showcase).
+- The latest stable release is `v3.2.3`. Assets:
+  `byper-installer-3.2.3.pkg`, `byper-installer-3.2.3.dmg` and
   `SHA256SUMS.txt`.
 - `v3.1.0` and the three `v3.1.0-beta.N` releases are pre-releases. A
   pre-release never becomes Latest, so the stable line moved on to `3.1.1`,
-  then `3.2.1` and then `3.2.2`. `v3.2.0` was withdrawn to `v3.2.0-beta.1`, so
-  it never counted as a stable release.
+  then `3.2.1`, and then `3.2.3` (`3.2.2` was withdrawn and skipped).
+  `v3.2.0` was withdrawn to `v3.2.0-beta.1`, so it never counted as a stable
+  release.
 - `src/app/Info.plist` and the `BYPER_VERSION` default in `pkg/build_pkg.sh` are
-  both `3.2.2`. They used to drift apart. Bump them together. The CLI reads
+  both `3.2.3`. They used to drift apart. Bump them together. The CLI reads
   `CFBundleShortVersionString` at build time, so it has no version of its own.
-- `Casks/byper.rb` is `3.2.2` and carries the `byper-installer-3.2.2.pkg`
-  sha256, `3482b63e2127c1037845ae5771c72392774e0d38071dd346f138c60dc6f774b4`.
+- `Casks/byper.rb` is `3.2.3` and carries the `byper-installer-3.2.3.pkg`
+  sha256, `e2e092c10e42b3a74702a65bcb236fab61f835b780b411bfecea351f2d6e5e54`.
   It tracks stable releases, so it lags during a beta or rc cycle.
 - CI is `.github/workflows/ci.yml`: `changes` (diff filter), `checks` (PR title,
   shell syntax and shellcheck, plist, cask, version sources, Makefile sources,
