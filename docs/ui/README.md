@@ -1,35 +1,38 @@
 # Menu Bar UI and Features
 
-This guide covers how the `byper.app` menu bar icon and popover look, how each control works, and what features are built into the app.
+This guide covers how the `byper.app` menu bar icon, notched Liquid Glass popover, and interactive `byper` terminal TUI look and work across light, dark, black, and mixed desktop backgrounds.
 
-## Collapsed popover
+## Gallery
 
-<img src="popover-collapsed.png" width="480" align="left" alt="The byper popover collapsed: the master slider on the left, the battery temperature graph, the power and voltage readout, and the four rows for Byper, Powersave, Caffeinate and Settings">
+| Collapsed (black background) | Expanded rows (darker background) |
+|---|---|
+| <img src="popover-black.png" width="300" alt="The byper popover collapsed over a black background, showing the adaptive orange 81 menu bar pill, notched Liquid Glass shell, master slider, battery temperature graph, charger readout, and four rows"> | <img src="popover-dark.png" width="300" alt="The byper popover over a darker background with Byper, Powersave, and Caffeinate expanded to show Off on exit, Per app, On bypass, On lid close, On charger, and Per app"> |
+| **Settings (mixed background)** | **Collapsed (lighter background)** |
+| <img src="popover-mixed.png" width="300" alt="The byper popover over a mixed light and dark background with Settings expanded to show Auto Bypass on Connect, Auto Bypass at Login, Auto Bypass on Display, Logger, and Export"> | <img src="popover-light.png" width="300" alt="The byper popover collapsed over a lighter background, showing light menu bar pill and Liquid Glass contrast adaptation"> |
 
-&nbsp;
+| Terminal TUI (`byper`) |
+|---|
+| <img src="tui-monitor.png" width="640" alt="The interactive byper terminal monitor showing 81% battery hold, wall-to-laptop power flow on a 65W adapter, 0 mA battery draw, and keyboard shortcuts"> |
 
-### Master slider and top bar
+---
 
-- **Master slider (left)**: Dragging the vertical slider down progressively dims and disables active controls (bypass, powersave, caffeinate and settings). At the bottom it snapshots the active state; sliding it back to the top restores your previous toggles.
-- **Top bar**: Shows the current battery percentage, a status progress bar across the upper edge (green when charging, copper on bypass hold, gold in Low Power Mode, red at 20% or below), and a power button to quit `byper.app`.
+## Popover Shell and Readouts
+
+As shown in **Collapsed (black background)** and **Collapsed (lighter background)** above:
+
+- **Menu bar pill**: Draws natively at 12 pt (`25.5 x 12` point design space) to match the system battery icon, including a lightning bolt while charging, intentional mode colours (green charging, copper bypass, gold Low Power Mode, red at 20% or below, monochrome idle), and automatic light/dark adaptation across dark, black, mixed, and light menu bar wallpapers.
+- **Top bar**: Shows a notched Liquid Glass shell (`Reduce Transparency` and older macOS releases fall back automatically to a solid dark panel), a top status progress bar (matching the active battery/mode state), the current battery percentage, and a power button to quit `byper.app`.
+- **Master slider (left)**: Dragging the vertical slider down progressively dims and disables active controls (`Byper`, `Powersave`, `Caffeinate`, and `Settings`). At the bottom it snapshots the active state; sliding it back to the top restores your previous toggles.
 - **Temperature graph**: Displays a 24-point battery temperature curve (`°C`) and an elapsed timer (`0.00s`) while a `PowerUIAgent` bypass switch is in flight.
-- **Power readout**: Displays live system/battery power draw and pack voltage (`W @ V`) above `batt-temp`.
+- **Power readout**: Displays live adapter/battery power negotiation (such as `20V @ 3.24A (65W)`) above `batt-temp`.
 
-<br clear="left">
+## Controls and Expanded Rows
 
-&nbsp;
-
-## Expanded rows
-
-<img src="popover-expanded.png" width="480" align="left" alt="The same popover with the Byper, Powersave and Caffeinate rows expanded, showing Off on exit, Per app and the four Caffeinate condition checkboxes">
-
-&nbsp;
-
-Each row expands to expose its options. The compact label underneath each row title summarizes its currently armed flags at a glance.
+As shown in **Expanded rows (darker background)** above, expanding each row reveals its options, while the compact label underneath each row title summarizes armed flags at a glance:
 
 ### Byper (`off.on.exit`)
 
-- **Toggle switch**: Engages or releases hardware charge bypass. While bypass is active, the Mac draws power strictly from the adapter (`0 mA` net battery draw) and holds the battery at its current percentage. Also remembers the bypass state across unplug/replug when automations are configured.
+- **Toggle switch**: Engages or releases hardware charge bypass. While bypass is active, the Mac draws power strictly from the adapter (`0 mA` net battery draw) and holds the battery at its current percentage. It also remembers the bypass state across unplug/replug when automations are configured.
 - **Off on exit**: Automatically resumes normal charging when `byper.app` quits.
 
 ### Powersave (`p.app`)
@@ -41,20 +44,28 @@ Each row expands to expose its options. The compact label underneath each row ti
 
 - **Toggle switch**: Manual always-on override to keep the display and system awake.
 - **On bypass (`byp`)**: Holds display and idle sleep while a bypass hold is active.
-- **On lid close (`lid`)**: Holds the privileged `SleepDisabled` switch (`pmset -a disablesleep`) while armed so the Mac stays awake when the lid is shut. Cleared cleanly on disarm, quit, launch and uninstall.
+- **On lid close (`lid`)**: Holds the privileged `SleepDisabled` switch (`pmset -a disablesleep`) while armed so the Mac stays awake when the lid is shut. Cleared cleanly on disarm, quit, launch, and uninstall.
 - **On charger (`ch`)**: Holds display and idle sleep whenever an AC adapter is attached.
 - **Per app (`p.app`)**: Holds display and idle sleep whenever any selected application is frontmost.
 
-### Settings (`conn`, `disp`, `login`)
+## Settings and Session Logging
+
+As shown in **Settings (mixed background)** above, expanding **Settings** reveals automation and telemetry logging options:
 
 - **Auto Bypass on Connect (`conn`)**: Engages bypass automatically when a charger is connected.
 - **Auto Bypass at Login (`login`)**: Engages bypass automatically when `byper.app` launches at login.
 - **Auto Bypass on Display (`disp`)**: Engages bypass automatically when an external display attaches.
-- **Logger & Export**: Records second-by-second battery power, temperature and charging history to a CSV file (`byper-session-<timestamp>.csv`) on your Desktop.
+- **Logger & Export**: Records second-by-second battery power, temperature, and charging history to a CSV file (`byper-session-<timestamp>.csv`) on your Desktop.
 
-## Shortcuts, Intents, and Appearance
+## Terminal TUI (`byper`)
 
-- **Menu bar icon**: Draws natively at 12 pt (`25.5 x 12` point design space) to match the system battery icon, including a lightning bolt while charging, intentional mode colours (green charging, copper bypass, gold Low Power Mode, red at 20% or below, monochrome idle), and automatic light/dark adaptation to the menu bar wallpaper.
-- **Global hotkey**: `Cmd+Opt+B` toggles bypass from anywhere.
-- **App Intents (macOS 13+)**: Exposes bypass on, off and toggle actions to Shortcuts and Siri.
-- **Liquid Glass and fallback**: Uses a unified notched Liquid Glass shell on macOS 26+, falling back automatically to a solid dark panel when Reduce Transparency is enabled or on older macOS releases.
+As shown in **Terminal TUI (`byper`)** above, running `byper` with no arguments opens a lightweight interactive terminal monitor without the menu bar app:
+
+- **Live status header**: Shows elapsed session time, current state narrative (`wall is running the laptop. battery is resting at 81%.`), and a graphical charge bar.
+- **Power flow lines**: Displays wall-to-laptop draw (`W`, adapter wattage, load percentage) alongside wall-to-battery flow (`mA` draw and `valve closed` during bypass hold).
+- **Keyboard shortcuts**: Toggle bypass (`[t]`), reveal raw SMC/cell telemetry (`[r]`), export a startup/session CSV log (`[e]`), or quit (`[q]`).
+
+## Shortcuts and App Intents
+
+- **Global hotkey**: `Cmd+Opt+B` toggles bypass from anywhere while `byper.app` is running.
+- **App Intents (macOS 13+)**: Exposes bypass on, off, and toggle actions to Shortcuts and Siri.
