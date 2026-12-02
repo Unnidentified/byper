@@ -193,12 +193,34 @@ enum BatteryPillIcon {
         ctx.fillPath()
         ctx.restoreGState()
 
-        // The system battery draws the number in the menu bar text colour, not
-        // in the charge colour: black on a light bar, white on a dark one. The
-        // idle pill is the exception, because there the pill itself is the ink
-        // and the number is a hole.
-        let digitColor: NSColor? = isColoured ? base : nil
-        drawNumber(level, in: ctx, body: bodyPath, color: digitColor)
+        // The number's ink. The idle pill punches the number out, because there
+        // the pill itself is the ink and the menu bar shows through the hole.
+        //
+        // The coloured states draw the number instead, and each side of the
+        // charge edge takes the ink that stays legible on top of it. All four
+        // mode colours are bright, so white loses on every one of them: 1.4 to
+        // 1 on the low power gold and 3.4 to 1 at best on the low battery red,
+        // against a 4.5 to 1 floor. `ink` clears the floor on all four, 6.2 to
+        // 1 on the worst of them. The track wants the opposite ink, the menu
+        // bar text colour, which measures 6.4 to 1 or better on a dark bar
+        // where black manages 3.3. On a light bar base is already ink, so both
+        // sides resolve to the same colour and the light bar is untouched. Only
+        // the dark bar changes, and there only where the number meets a
+        // coloured charge.
+        // The ink only changes across the edge on a dark bar, where the charge
+        // wants black and the track wants the menu bar text colour. On a light
+        // bar base is ink, so both sides resolve to the same colour: one pass
+        // draws exactly what the icon drew before the split existed, and the
+        // light bar cannot drift by even a rounding step.
+        let numberInk: NumberInk
+        if !isColoured {
+            numberInk = .knockout
+        } else if darkMenuBar {
+            numberInk = .split(edge: chargeWidth, overFill: ink, overTrack: base)
+        } else {
+            numberInk = .solid(base)
+        }
+        drawNumber(level, in: ctx, body: bodyPath, ink: numberInk)
     }
 
     /// Where the charge ends, in device pixels, quantised the way the system
@@ -254,16 +276,37 @@ enum BatteryPillIcon {
         return path
     }
 
-    /// Draws the level. A nil colour punches it out of the pill so the menu
-    /// bar shows through; a colour draws it on top of the fill.
-    private static func drawNumber(_ level: Int, in ctx: CGContext, body: CGPath, color: NSColor?) {
+    /// How the number is inked.
+    ///
+    /// `knockout` punches it out of the body, so the menu bar shows through it.
+    /// `solid` draws it in one ink, for a bar where the charge and the track
+    /// want the same one. `split` draws it, cutting the glyph at the charge
+    /// edge: everything left of the edge is inked for the charge, everything
+    /// right of it for the track. A digit that straddles the edge is therefore
+    /// drawn twice, once per side, which is what keeps every pixel of it
+    /// legible. Picking one ink for a straddling digit cannot do that: whichever
+    /// way it goes, the part over the other surface lands at 1.4 to 3.4 to 1.
+    private enum NumberInk {
+        case knockout
+        case solid(NSColor)
+        case split(edge: CGFloat, overFill: NSColor, overTrack: NSColor)
+    }
+
+    /// Draws the level. A knockout punches it out of the pill so the menu
+    /// bar shows through; a split draws it on top of the fill, one ink on the
+    /// charge side of `edge` and another on the track side.
+    private static func drawNumber(_ level: Int, in ctx: CGContext, body: CGPath, ink: NumberInk) {
         let text = "\(level)"
         let font = numberFont(for: text)
-        let attributed = NSAttributedString(string: text, attributes: [
-            .font: font,
-            .foregroundColor: color ?? NSColor.black.withAlphaComponent(knockoutAlpha)
-        ])
-        let line = CTLineCreateWithAttributedString(attributed)
+        func glyphLine(_ color: NSColor) -> CTLine {
+            CTLineCreateWithAttributedString(NSAttributedString(string: text, attributes: [
+                .font: font,
+                .foregroundColor: color
+            ]))
+        }
+        // The knockout alpha rides on the attributed colour, so the probe line
+        // carries it even though the split passes ignore it.
+        let line = glyphLine(NSColor.black.withAlphaComponent(knockoutAlpha))
 
         // Centre the ink, not the line box. Digits have no descender, so the
         // line box centre sits below the visual centre and the number reads
@@ -283,25 +326,46 @@ enum BatteryPillIcon {
         let targetBaselinePx = (designHeight / 2 - font.capHeight / 2) * scaleY + baselineNudgePx
         let baselinePx = targetBaselinePx.rounded(.up) - 0.5
 
-        ctx.saveGState()
-        ctx.addPath(body)
-        ctx.clip()
-        // The menu bar hands the drawing handler a context with font smoothing
-        // on, which spreads a one pixel stem over its neighbours and drops the
-        // peak coverage to about 86 percent. The system battery draws its
-        // digits with plain antialiasing, so the holes read as solid. Turn
-        // smoothing off so the raster matches the system glyphs.
-        ctx.setShouldSmoothFonts(false)
-        ctx.setAllowsFontSmoothing(false)
-        ctx.setShouldSubpixelPositionFonts(false)
-        ctx.setShouldSubpixelQuantizeFonts(false)
-        ctx.setBlendMode(color == nil ? .destinationOut : .normal)
-        ctx.textPosition = CGPoint(
-            x: bodyWidth / 2 - inkBounds.midX,
-            y: baselinePx / scaleY
-        )
-        CTLineDraw(line, ctx)
-        ctx.restoreGState()
+        // One pass, clipped to the body and optionally to one side of the
+        // charge edge. The two split passes take complementary clips, so the
+        // boundary between them is a single antialiased seam rather than an
+        // overlap that would composite the two inks on top of each other.
+        func pass(_ glyph: CTLine, blend: CGBlendMode, side: CGRect?) {
+            ctx.saveGState()
+            ctx.addPath(body)
+            ctx.clip()
+            if let side = side {
+                ctx.clip(to: side)
+            }
+            // The menu bar hands the drawing handler a context with font smoothing
+            // on, which spreads a one pixel stem over its neighbours and drops the
+            // peak coverage to about 86 percent. The system battery draws its
+            // digits with plain antialiasing, so the holes read as solid. Turn
+            // smoothing off so the raster matches the system glyphs.
+            ctx.setShouldSmoothFonts(false)
+            ctx.setAllowsFontSmoothing(false)
+            ctx.setShouldSubpixelPositionFonts(false)
+            ctx.setShouldSubpixelQuantizeFonts(false)
+            ctx.setBlendMode(blend)
+            ctx.textPosition = CGPoint(
+                x: bodyWidth / 2 - inkBounds.midX,
+                y: baselinePx / scaleY
+            )
+            CTLineDraw(glyph, ctx)
+            ctx.restoreGState()
+        }
+
+        switch ink {
+        case .knockout:
+            pass(line, blend: .destinationOut, side: nil)
+        case let .solid(color):
+            pass(glyphLine(color), blend: .normal, side: nil)
+        case let .split(edge, overFill, overTrack):
+            pass(glyphLine(overTrack), blend: .normal,
+                 side: CGRect(x: edge, y: 0, width: bodyWidth - edge, height: designHeight))
+            pass(glyphLine(overFill), blend: .normal,
+                 side: CGRect(x: 0, y: 0, width: edge, height: designHeight))
+        }
     }
 
     /// SF Pro at regular weight with proportional figures, which is what the
