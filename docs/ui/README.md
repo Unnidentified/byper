@@ -4,11 +4,11 @@ This guide covers how the `byper.app` menu bar icon, notched Liquid Glass popove
 
 ## Gallery
 
-| Collapsed (black background) | Expanded rows (darker background) |
+| Settings (mixed background) | Expanded rows (darker background) |
 |---|---|
-| <img src="popover-black.png" width="300" alt="The byper popover collapsed over a black background, showing the adaptive orange 81 menu bar pill, notched Liquid Glass shell, master slider, battery temperature graph, charger readout, and four rows"> | <img src="popover-dark.png" width="300" alt="The byper popover over a darker background with Byper, Powersave, and Caffeinate expanded to show Off on exit, Per app, On bypass, On lid close, On charger, and Per app"> |
-| **Settings (mixed background)** | **Collapsed (lighter background)** |
-| <img src="popover-mixed.png" width="300" alt="The byper popover over a mixed light and dark background with Settings expanded to show Auto Bypass on Connect, Auto Bypass at Login, Auto Bypass on Display, Logger, and Export"> | <img src="popover-light.png" width="300" alt="The byper popover collapsed over a lighter background, showing light menu bar pill and Liquid Glass contrast adaptation"> |
+| <img src="popover-mixed.png" width="300" alt="The byper popover collapsed over a black background, showing the adaptive orange 81 menu bar pill, notched Liquid Glass shell, master slider, battery temperature graph, charger readout, and four rows"> | <img src="popover-dark.png" width="300" alt="The byper popover over a darker background with Byper, Powersave, and Caffeinate expanded to show Off on exit, Per app, On bypass, On lid close, On charger, and Per app"> |
+| **Collapsed (black background)** | **Collapsed (lighter background)** |
+| <img src="popover-black.png" width="300" alt="The byper popover over a mixed light and dark background with Settings expanded to show Auto Bypass on Connect, Auto Bypass at Login, Auto Bypass on Display, Logger, and Export"> | <img src="popover-light.png" width="300" alt="The byper popover collapsed over a lighter background, showing light menu bar pill and Liquid Glass contrast adaptation"> |
 
 | Terminal TUI (`byper`) |
 |---|
