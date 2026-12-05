@@ -5,7 +5,7 @@
 
 Charge bypass and a battery toolkit for Apple Silicon Macs (macOS 11+). See [requirements](#requirements) first.
 
-When you enable bypass, your battery is held at whatever level you want. Your computer, from this point forward, only sucks energy from the charger, meaning effective power draw from the battery is 0mA. You can choose between using the menu-bar app or the CLI utility from the terminal, which is much lighter on resources.
+When you enable bypass, your battery is held at whatever level you want. Your computer, from this point forward, will only suck energy from the charger, meaning effective power draw from the battery drops to 0mA. You can choose between using the menu-bar app or the CLI utility from the terminal, which is much lighter on resources.
 
 You don't need to build it locally, you can just click on actions > [build](#building), or grab a release from [Releases](https://github.com/Unnidentified/byper/releases/latest) for the `.pkg` and `.dmg` installers.
 
