@@ -40,8 +40,8 @@ Want to see how the menu bar UI looks, how its controls work, and what features 
 On the other hand, to build it locally (faster), run:
 
 ```bash
-make all              # bin/byper, bin/byper-mon.command, byper.app
-./pkg/build_pkg.sh    # byper-installer.pkg + byper-installer.dmg
+make all              
+./pkg/build_pkg.sh   
 ```
 
 
