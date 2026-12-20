@@ -13,7 +13,7 @@ You don't need to build it locally, you can just click on actions > [build](#bui
 
 Want to see how the menu bar UI looks, how its controls work, and what features are included? See the [UI and features guide](docs/ui/README.md).
 
----
+![Divider](./assets/divider.svg)
 
 ### Table of Contents
 
@@ -28,6 +28,7 @@ Want to see how the menu bar UI looks, how its controls work, and what features 
 - [License](#license)
 - [Credits](#credits)
 
+![Divider](./assets/divider.svg)
 
 ## Building
 
@@ -61,7 +62,7 @@ make all
 
 See [docs/ui/README.md](docs/ui/README.md) for screenshots and a detailed walkthrough of every popover control.
 
----
+![Divider](./assets/divider.svg)
 
 ## CLI Usage
 
@@ -89,7 +90,7 @@ byper auto lpm add|remove|list|clear [bundle-id]  # Per-app Low Power Mode
 byper help                             # Command usage
 ```
 
----
+![Divider](./assets/divider.svg)
 
 ## How bypass works
 
@@ -108,7 +109,7 @@ Direct SMC writes to the charge-limit keys were tested and are **rejected by the
 
 Because the attach takes seconds, the UI's verify-poll gates truth and the engine retries on a 1.5s / 3.5s / 6s / 10s curve, capped at 45s. A toggle can therefore lag a tap by up to ~45s. That is expected, not a hang.
 
----
+![Divider](./assets/divider.svg)
 
 ## Requirements
 
@@ -127,7 +128,7 @@ csrutil enable --without debug
 
 This only partially disables SIP. Filesystem, kernel-extension and NVRAM protections (the stuff that matter) stay on; only the debugger policy changes. Without it, `byper on` command fails with "Not allowed to attach" and bypass cannot work on that machine.
 
----
+![Divider](./assets/divider.svg)
 
 ## How to install
 
@@ -151,13 +152,13 @@ Or grab `byper-installer-<version>.pkg` from [Releases](https://github.com/Unnid
 > ```
 > (or for a downloaded package: `xattr -c byper-installer.pkg`).
 
----
+![Divider](./assets/divider.svg)
 
 ## How to uninstall
 
 Run the .pkg and choose `Uninstall` (its postinstall removes every trace, including settings), run `brew uninstall --cask --zap byper`, or remove the paths in [Project layout](#project-layout) by hand and clear `~/Library/{Preferences/com.gefaass.byper.plist, Caches/com.gefaass.byper, HTTPStorages/com.gefaass.byper, Saved Application State/com.gefaass.byper.savedState}`.
 
----
+![Divider](./assets/divider.svg)
 
 `byper` must have `SUID` privileges in order to work, you can't just copy the .app to another computer and expect it to work (it won't, unless you reinstall it using the .pkg from the releases page). Check the permissions with:
 
@@ -165,7 +166,7 @@ Run the .pkg and choose `Uninstall` (its postinstall removes every trace, includ
 ls -la /usr/local/bin/byper /Applications/byper.app/Contents/Resources/byper
 ```
 
----
+![Divider](./assets/divider.svg)
 
 ## Project layout
 
@@ -193,13 +194,13 @@ Installed paths:
 | `/usr/local/share/bash-completion/completions/byper`, `byp` | Bash completions |
 | `/Applications/byper.app` | Menu bar app |
 
----
+![Divider](./assets/divider.svg)
 
 ## License
 
 Released under the [MIT License](LICENSE).
 
----
+![Divider](./assets/divider.svg)
 
 ## Credits
 

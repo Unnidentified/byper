@@ -1,30 +1,63 @@
 # Menu Bar UI and Features
 
-This guide covers how the `byper.app` menu bar icon, notched Liquid Glass popover, and interactive `byper` terminal TUI look and work across light, dark, black, and mixed desktop backgrounds.
+This guide covers how the `byper.app` menu bar icon, notched Liquid Glass popover, and interactive `byper` terminal TUI look and work across background tones and macOS transparency settings. All screenshots in the gallery were captured from `v3.2.4` with the stock-matched battery pill icon.
 
 ## Gallery
 
-| Settings (mixed background) | Expanded rows (darker background) |
+Every multi-column row pairs screenshots of the same app state at identical pixel dimensions (`552 x 600` px) so cells align without blank padding.
+
+### Collapsed popover across backgrounds
+
+| Black background | Darker background |
 |---|---|
-| <img src="popover-mixed.png" width="300" alt="The byper popover collapsed over a black background, showing the adaptive orange 81 menu bar pill, notched Liquid Glass shell, master slider, battery temperature graph, charger readout, and four rows"> | <img src="popover-dark.png" width="300" alt="The byper popover over a darker background with Byper, Powersave, and Caffeinate expanded to show Off on exit, Per app, On bypass, On lid close, On charger, and Per app"> |
-| **Collapsed (black background)** | **Collapsed (lighter background)** |
-| <img src="popover-black.png" width="300" alt="The byper popover over a mixed light and dark background with Settings expanded to show Auto Bypass on Connect, Auto Bypass at Login, Auto Bypass on Display, Logger, and Export"> | <img src="popover-light.png" width="300" alt="The byper popover collapsed over a lighter background, showing light menu bar pill and Liquid Glass contrast adaptation"> |
+| <img src="popover-black.png" width="300" alt="The byper popover collapsed over a black background, showing the stock-matched orange 78 menu bar pill, notched Liquid Glass shell, master slider, battery temperature graph, charger readout, and four rows"> | <img src="popover-dark.png" width="300" alt="The byper popover collapsed over a darker twilight background, showing the stock-matched orange 78 menu bar pill and warm tinted Liquid Glass shell"> |
+| **Mixed background** | **Lighter background** |
+| <img src="popover-mixed.png" width="300" alt="The byper popover collapsed over a mixed light and dark background, showing Liquid Glass refraction across bright and dark areas behind the notched shell"> | <img src="popover-light.png" width="300" alt="The byper popover collapsed over a lighter background, showing light menu bar pill adaptation and Liquid Glass contrast"> |
+
+### Liquid Glass and transparency levels
+
+Captured in the same collapsed state on the same mixed background (`jamespopsys/greenland-icerberg.jpeg`) while stepping macOS appearance settings:
+
+| Clear (`NSGlassTintAmount = 0`) | Balanced (`NSGlassTintAmount = 0.5`) |
+|---|---|
+| <img src="glass-clear.png" width="300" alt="The byper popover with macOS Liquid Glass set to Clear (NSGlassTintAmount = 0) over the mixed background, showing maximum background refraction through the shell rim"> | <img src="glass-balanced.png" width="300" alt="The byper popover with macOS Liquid Glass set to Balanced (NSGlassTintAmount = 0.5) over the mixed background, showing moderate frosting across the shell rim"> |
+| **Tinted (`NSGlassTintAmount = 1`)** | **Reduce Transparency on (solid fallback)** |
+| <img src="glass-tinted.png" width="300" alt="The byper popover with macOS Liquid Glass set to Tinted (NSGlassTintAmount = 1) over the mixed background, showing darker frosted glass"> | <img src="glass-solid.png" width="300" alt="The byper popover with macOS Reduce Transparency enabled over the mixed background, falling back to the opaque dark solid shell"> |
+
+### Expanded states and Terminal TUI
+
+| Expanded rows (darker background) |
+|---|
+| <img src="popover-expanded.png" width="300" alt="The byper popover with Byper, Powersave, and Caffeinate expanded to show Off on exit, Per app, On bypass, On lid close, On charger, and Per app"> |
+
+| Settings and session logger (mixed background) |
+|---|
+| <img src="popover-settings.png" width="300" alt="The byper popover with Settings expanded to show Auto Bypass on Connect, Auto Bypass at Login, Auto Bypass on Display, Logger, and Export"> |
 
 | Terminal TUI (`byper`) |
 |---|
-| <img src="tui-monitor.png" width="640" alt="The interactive byper terminal monitor showing 81% battery hold, wall-to-laptop power flow on a 65W adapter, 0 mA battery draw, and keyboard shortcuts"> |
+| <img src="tui-monitor.png" width="640" alt="The interactive byper terminal monitor showing 78% battery hold, wall-to-laptop power flow on a 65W adapter, 0 mA battery draw, and keyboard shortcuts"> |
 
 ---
 
 ## Popover Shell and Readouts
 
-As shown in **Collapsed (black background)** and **Collapsed (lighter background)** above:
+As shown in **Collapsed popover across backgrounds** above:
 
-- **Menu bar pill**: Draws natively at 12 pt (`25.5 x 12` point design space) to match the system battery icon, including a lightning bolt while charging, intentional mode colours (green charging, copper bypass, gold Low Power Mode, red at 20% or below, monochrome idle), and automatic light/dark adaptation across dark, black, mixed, and light menu bar wallpapers.
-- **Top bar**: Shows a notched Liquid Glass shell (`Reduce Transparency` and older macOS releases fall back automatically to a solid dark panel), a top status progress bar (matching the active battery/mode state), the current battery percentage, and a power button to quit `byper.app`.
+- **Menu bar pill**: Draws natively at 12 pt (`25.5 x 12` point design space) to match the system battery icon, with continuous squircle corners, semibold percentage digits, a lightning bolt while charging, intentional mode colours (green charging, copper bypass, gold Low Power Mode, red at 20% or below, monochrome idle), and automatic light/dark adaptation across dark, black, mixed, and light menu bar wallpapers.
+- **Top bar**: Shows a notched Liquid Glass shell, a top status progress bar (matching the active battery/mode state), the current battery percentage, and a power button to quit `byper.app`.
 - **Master slider (left)**: Dragging the vertical slider down progressively dims and disables active controls (`Byper`, `Powersave`, `Caffeinate`, and `Settings`). At the bottom it snapshots the active state; sliding it back to the top restores your previous toggles.
 - **Temperature graph**: Displays a 24-point battery temperature curve (`°C`) and an elapsed timer (`0.00s`) while a `PowerUIAgent` bypass switch is in flight.
-- **Power readout**: Displays live adapter/battery power negotiation (such as `20V @ 3.24A (65W)`) above `batt-temp`.
+- **Power readout**: Displays live adapter negotiation (such as `20V @ 3.24A (65W)`) when plugged in, or live battery discharge (`W @ V`) when unplugged, above `batt-temp`.
+
+## Liquid Glass and Fallback Behavior
+
+As shown in **Liquid Glass and transparency levels** above:
+
+- **Clear (`NSGlassTintAmount = 0`)**: Keeps `byper`'s subtle warm tint while letting the wallpaper refract clearly through the notched glass rim.
+- **Balanced (`NSGlassTintAmount = 0.5`)**: Softens contrast behind the shell rim while preserving live background refraction.
+- **Tinted (`NSGlassTintAmount = 1`)**: Stacks macOS's stronger frosting on top of the warm tint for higher edge contrast over busy or bright wallpapers.
+- **Reduce Transparency on**: Automatically bypasses Liquid Glass and renders the opaque dark solid shell (`solidShell`). Older macOS releases before macOS 26 also use this solid shell.
 
 ## Controls and Expanded Rows
 
@@ -32,7 +65,7 @@ As shown in **Expanded rows (darker background)** above, expanding each row reve
 
 ### Byper (`off.on.exit`)
 
-- **Toggle switch**: Engages or releases hardware charge bypass. While bypass is active, the Mac draws power strictly from the adapter (`0 mA` net battery draw) and holds the battery at its current percentage. It also remembers the bypass state across unplug/replug when automations are configured.
+- **Toggle switch**: Engages or releases hardware charge bypass. While bypass is active and the adapter can meet system demand, the Mac draws power from the adapter (`0 mA` net battery draw) and holds the battery at its current percentage. See [limitations.md](../limitations.md#underpowered-adapters) for behavior on underpowered chargers.
 - **Off on exit**: Automatically resumes normal charging when `byper.app` quits.
 
 ### Powersave (`p.app`)
@@ -50,7 +83,7 @@ As shown in **Expanded rows (darker background)** above, expanding each row reve
 
 ## Settings and Session Logging
 
-As shown in **Settings (mixed background)** above, expanding **Settings** reveals automation and telemetry logging options:
+As shown in **Settings and session logger (mixed background)** above, expanding **Settings** reveals automation and telemetry logging options:
 
 - **Auto Bypass on Connect (`conn`)**: Engages bypass automatically when a charger is connected.
 - **Auto Bypass at Login (`login`)**: Engages bypass automatically when `byper.app` launches at login.
@@ -61,7 +94,7 @@ As shown in **Settings (mixed background)** above, expanding **Settings** reveal
 
 As shown in **Terminal TUI (`byper`)** above, running `byper` with no arguments opens a lightweight interactive terminal monitor without the menu bar app:
 
-- **Live status header**: Shows elapsed session time, current state narrative (`wall is running the laptop. battery is resting at 81%.`), and a graphical charge bar.
+- **Live status header**: Shows elapsed session time, current state narrative (`wall is running the laptop. battery is resting at 78%.`), and a graphical charge bar.
 - **Power flow lines**: Displays wall-to-laptop draw (`W`, adapter wattage, load percentage) alongside wall-to-battery flow (`mA` draw and `valve closed` during bypass hold).
 - **Keyboard shortcuts**: Toggle bypass (`[t]`), reveal raw SMC/cell telemetry (`[r]`), export a startup/session CSV log (`[e]`), or quit (`[q]`).
 

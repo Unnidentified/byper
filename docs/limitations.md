@@ -50,6 +50,12 @@ Sleep path, after the sleep is committed, so suppressing the sleep is expected t
 leave the panel on. That expectation has not been confirmed on hardware here: it
 needs a physical lid close with the flag set.
 
+## Underpowered adapters
+
+Charge bypass engages `PowerUIAgent`'s smart-charge hold (`Not Charging` mode), which stops normal charging. It does not physically disconnect the battery from the system power rail. On Apple Silicon Macs, the power controller still shares load between the adapter and the battery: if peak workload draws more than the connected adapter can supply (for example, a 25 W spike on an 18 W USB-PD charger), the battery can still discharge (negative current) to make up the shortfall.
+
+`byper` does not override this hardware protection or try to throttle the Mac to force `0 mA`. While the battery is actively supplementing an underpowered adapter, `byper` sees non-zero battery current (`abs(amperage) >= 100 mA`) and stops reporting the hold as active until system load drops back within the adapter's budget. Exact draw-sharing behavior depends on the Mac model, negotiated USB-PD wattage, and macOS power management.
+
 ## Precision
 
 The hold lands at whatever state of charge the battery is at when you engage it. There is no firmware charge-limit register being set, because the firmware rejects those writes. "Hold at 80%" means "engage when the battery reads 80%".
