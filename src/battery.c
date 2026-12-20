@@ -77,15 +77,19 @@ bool battery_get_info(BatteryInfo *info) {
     }
 
     // Unbuffered live hardware ammeter from AppleSMC (B0AC), via the shared SMC
-    // helpers. The old hand-rolled 44-byte struct did not match the kernel's
-    // 80-byte SMCParamStruct (command byte at the wrong offset, wrong input
-    // size), so the read silently failed and fell back to the IORegistry value.
+    // helpers. On Apple Silicon AppleSMC, si16/ui16 values are little-endian
+    // (same as BC1V/BC2V/BC3V in power.c). The old code decoded big-endian,
+    // which stayed hidden while the broken struct layout fell back to
+    // IORegistry and only surfaced once the read started succeeding (e.g.
+    // -627 mA -> 0x8DFD -> 362.8 W at 12.43 V).
     io_connect_t amConn = smc_open();
     if (amConn) {
         uint8_t abuf[4] = {0};
         uint32_t asz = 0;
-        if (smc_read_bytes(amConn, "B0AC", abuf, sizeof(abuf), &asz, NULL) && asz >= 2) {
-            info->amperage = (int16_t)((abuf[0] << 8) | abuf[1]);
+        char atype[5] = {0};
+        if (smc_read_bytes(amConn, "B0AC", abuf, sizeof(abuf), &asz, atype) &&
+            asz == 2 && strncmp(atype, "si16", 4) == 0) {
+            info->amperage = (int16_t)((abuf[1] << 8) | abuf[0]);
         }
         smc_close(amConn);
     }
