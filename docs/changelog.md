@@ -13,12 +13,6 @@ Starting after `v3.2.4`, versions use plain dotted numbers with no `v` prefix (f
 - Stacked the Settings `Logger` row above a full-width `Export CSV` button with `Live session CSV` subtitle so labels never wrap or clip ([#73](https://github.com/Unnidentified/byper/pull/73))
 - Synced zsh and bash completions, hardened `byper-installer`, `pkg/` scripts, `install.sh`, and `uninstall.sh`, added SMC type/size checks, sanitized `execve` environments, and added `O_CLOEXEC`/`O_EXCL`/`fchown` protections ([#73](https://github.com/Unnidentified/byper/pull/73))
 
-</br>
-
-| Menu bar popover | Settings logger row |
-| :---: | :---: |
-| <img src="https://raw.githubusercontent.com/Unnidentified/byper/main/assets/releases/3.2.5/menubar-collapsed.png" width="260" alt="Menu bar pill and collapsed popover at 100 percent charged on AC" /> | <img src="https://raw.githubusercontent.com/Unnidentified/byper/main/assets/releases/3.2.5/settings-logger.png" width="260" alt="Expanded Settings panel showing unwrapped Logger row and full-width Export CSV button" /> |
-
 #### repo:
 * chore: prepare 3.2.5 release by @Unnidentified in [#74](https://github.com/Unnidentified/byper/pull/74)
 * fix: harden engine, fix ui races, and align repo by @Unnidentified in [#73](https://github.com/Unnidentified/byper/pull/73)
