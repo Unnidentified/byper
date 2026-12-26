@@ -79,6 +79,9 @@ final class BatteryMonitor: ObservableObject {
     // powerMode is UI-facing and flips instantly on slider passes.
     @Published var appliedPowerMode: PowerMode = PowerMode(rawValue: UserDefaults.standard.string(forKey: "byp_power_mode") ?? "charging") ?? .charging
     private var pendingEngineApply = false
+    private var pendingEngineMode: PowerMode?
+    private var lastIOKitAmps: Int = 0
+    private var lastIOKitNCR: UInt32 = 0
     // Master-slider drag state: while the mouse is held, bypass changes are UI-only;
     // the real engine switch fires on release (finishMasterDrag()).
     var isDraggingMaster = false
@@ -564,7 +567,7 @@ final class BatteryMonitor: ObservableObject {
         isDraggingMaster = false
         guard let desired = pendingDragPowerMode else { return }
         pendingDragPowerMode = nil
-        if desired != appliedPowerMode {
+        if desired != appliedPowerMode || pendingEngineApply || isTransitioning {
             setPowerMode(desired, blocksUI: false)
         }
     }
@@ -1345,6 +1348,7 @@ final class BatteryMonitor: ObservableObject {
         counterTicker = nil
         isTransitioning = false
         pendingEngineApply = false
+        pendingEngineMode = nil
         targetPowerMode = nil
         powerModeRoundId += 1 // discard the killed round's completion
     }
@@ -1380,6 +1384,8 @@ final class BatteryMonitor: ObservableObject {
                 }
                 
                 let nowPlugged = extConn
+                self.lastIOKitAmps = amps
+                self.lastIOKitNCR = notChargingReason
                 if nowPlugged && !self.lastPluggedState {
                     self.isPluggedIn = true
                     let shouldBypass = self.autoHoldOnPlug || self.lastHoldPriorToUnplug || self.powerMode == .bypass || self.appliedPowerMode == .bypass
@@ -1439,6 +1445,8 @@ final class BatteryMonitor: ObservableObject {
         }
         
         if !foundSmartBattery {
+            self.lastIOKitAmps = 0
+            self.lastIOKitNCR = 0
             // Fallback to IOPS
             if let snapshot = IOPSCopyPowerSourcesInfo()?.takeRetainedValue(),
                let sources = IOPSCopyPowerSourcesList(snapshot)?.takeRetainedValue() as? [CFTypeRef] {
@@ -1509,7 +1517,7 @@ final class BatteryMonitor: ObservableObject {
                     if powerMode != .bypass { powerMode = .bypass }
                     if appliedPowerMode != .bypass { appliedPowerMode = .bypass }
                 }
-            } else if self.isCharging {
+            } else if self.isCharging || ((self.lastIOKitNCR & 0x01000000) == 0 && self.lastIOKitAmps > 50) {
                 if powerMode != .charging { powerMode = .charging }
                 if appliedPowerMode != .charging { appliedPowerMode = .charging }
             }
@@ -1553,7 +1561,7 @@ final class BatteryMonitor: ObservableObject {
         // restarts the transition/counter timers on every completion and the
         // counter loops. Ignore repeats of the request that is running.
         if isTransitioning, targetPowerMode == mode { return }
-        if pendingEngineApply, powerMode == mode { return }
+        if pendingEngineApply, pendingEngineMode == mode { return }
 
         // Interrupt any in-flight apply moving in the opposite direction
         if isTransitioning || pendingEngineApply {
@@ -1569,6 +1577,7 @@ final class BatteryMonitor: ObservableObject {
             counterTicker = nil
             isTransitioning = false
             pendingEngineApply = false
+            pendingEngineMode = nil
             targetPowerMode = nil
 
             // cancelActivePowerCommand() is best-effort: the killed CLI may have
@@ -1586,7 +1595,7 @@ final class BatteryMonitor: ObservableObject {
                 if self.isHold {
                     self.appliedPowerMode = .bypass
                     self.powerMode = .bypass
-                } else if self.isCharging {
+                } else if self.isCharging || ((self.lastIOKitNCR & 0x01000000) == 0 && self.lastIOKitAmps > 50) {
                     self.appliedPowerMode = .charging
                     self.powerMode = .charging
                 }
@@ -1620,6 +1629,7 @@ final class BatteryMonitor: ObservableObject {
             if mode == .charging { thresholdSnoozed = true }
             powerMode = mode  // UI flips instantly; status icon waits for the apply
             pendingEngineApply = true
+            pendingEngineMode = mode
         }
 
         DispatchQueue.global(qos: .userInitiated).async { [weak self] in
@@ -1666,6 +1676,7 @@ final class BatteryMonitor: ObservableObject {
                     self.counterTicker = nil
                 } else {
                     self.pendingEngineApply = false
+                    self.pendingEngineMode = nil
                 }
                 self.updateSlowChargeCycle()
                 self.refresh()
@@ -2362,6 +2373,22 @@ final class BatteryMonitor: ObservableObject {
             }
             
             self.currentWatts = status.wattage_W ?? 0.0
+
+            // Reconcile mode from SMC-backed telemetry too: IORegistry's
+            // IsCharging and Amperage can lag 8+ seconds behind real B0AC
+            // current after `byper off`, which otherwise leaves the bypass
+            // pill stuck on while tens of watts charge the battery.
+            if self.isPluggedIn && !self.pendingEngineApply && !self.isTransitioning && !self.isDraggingMaster {
+                if self.isHold {
+                    if self.slowPhase != .rest {
+                        if self.powerMode != .bypass { self.powerMode = .bypass }
+                        if self.appliedPowerMode != .bypass { self.appliedPowerMode = .bypass }
+                    }
+                } else if self.isCharging || ((ncr & 0x01000000) == 0 && amps > 50) {
+                    if self.powerMode != .charging { self.powerMode = .charging }
+                    if self.appliedPowerMode != .charging { self.appliedPowerMode = .charging }
+                }
+            }
         } else {
             if !self.isPluggedIn {
                 self.isHold = false
