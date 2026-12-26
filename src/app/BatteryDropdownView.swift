@@ -889,8 +889,8 @@ struct BatteryDropdownView: View {
                                         }
                                     }
 
-                                    Text(monitor.exportMessage.isEmpty ? (monitor.isRecordingLog ? "\(monitor.recordedSampleCount) samples recorded" : "Record live session to Desktop") : monitor.exportMessage)
-                                        .font(.custom("FiraCode-Regular", size: 9))
+                                    Text(monitor.exportMessage.isEmpty ? (monitor.isRecordingLog ? "\(monitor.recordedSampleCount) samples" : "Log CSV to Desktop") : monitor.exportMessage)
+                                        .font(.custom("FiraCode-Regular", size: 8.5))
                                         .foregroundColor(monitor.exportMessage.isEmpty ? Color(white: 0.5) : Self.neonMintTeal)
                                         .lineLimit(1)
                                 }
@@ -907,7 +907,8 @@ struct BatteryDropdownView: View {
                                         Text("Export")
                                             .font(.custom("FiraCode-SemiBold", size: 10))
                                     }
-                                    .padding(.horizontal, 7)
+                                    .fixedSize(horizontal: true, vertical: false)
+                                    .padding(.horizontal, 6)
                                     .padding(.vertical, 3.5)
                                     .background(RoundedRectangle(cornerRadius: 5).fill(Color.white.opacity(0.12)))
                                     .foregroundColor(.white)

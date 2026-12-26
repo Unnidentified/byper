@@ -808,6 +808,7 @@ final class BatteryMonitor: ObservableObject {
     private var runLoopSource: CFRunLoopSource?
     private var powerObserver: NSObjectProtocol?
     private var wakeObserver: NSObjectProtocol?
+    private var willSleepObserver: NSObjectProtocol?
     private var displayObserver: NSObjectProtocol?
     private var activePollTimer: Timer?
     private var backgroundPollTimer: Timer?
@@ -931,7 +932,7 @@ final class BatteryMonitor: ObservableObject {
             }
         }
         
-        NotificationCenter.default.addObserver(
+        willSleepObserver = NSWorkspace.shared.notificationCenter.addObserver(
             forName: NSWorkspace.willSleepNotification,
             object: nil,
             queue: .main
@@ -1202,7 +1203,7 @@ final class BatteryMonitor: ObservableObject {
         sessionLogRecords.append(line)
     }
 
-    private func generateSystemHardwareHeader() -> [String] {
+    private static func generateSystemHardwareHeader(adapterInfo: String, isPluggedIn: Bool) -> [String] {
         var lines: [String] = []
         
         let dateFormatter = DateFormatter()
@@ -1263,37 +1264,52 @@ final class BatteryMonitor: ObservableObject {
     }
 
     func exportSessionLog(completion: @escaping (String?, Bool) -> Void) {
-        DispatchQueue.global(qos: .userInitiated).async { [weak self] in
-            guard let self = self else { return }
-            
+        // Snapshot main-thread UI/published state before hopping to a worker
+        // queue so concurrent timer ticks cannot race on sessionLogRecords or
+        // @Published properties.
+        let recordsSnapshot = self.sessionLogRecords
+        let sampleCount = recordsSnapshot.count
+        let pctSnapshot = self.percentage
+        let holdSnapshot = self.isHold
+        let chargingSnapshot = self.isCharging
+        let pluggedSnapshot = self.isPluggedIn
+        let tempSnapshot = self.temperature
+        let wattsSnapshot = self.currentWatts
+        let lpmSnapshot = self.isLowPowerMode
+        let caffeineSnapshot = self.caffeineActive
+        let adapterSnapshot = self.adapterInfo
+
+        DispatchQueue.global(qos: .userInitiated).async {
             let timeFmt = DateFormatter()
             timeFmt.dateFormat = "yyyyMMdd-HHmmss"
             let timeStamp = timeFmt.string(from: Date())
             let desktopUrl = FileManager.default.urls(for: .desktopDirectory, in: .userDomainMask).first ?? URL(fileURLWithPath: "/tmp")
             let fileUrl = desktopUrl.appendingPathComponent("byper-session-\(timeStamp).csv")
             
-            let headerLines = self.generateSystemHardwareHeader()
+            let headerLines = Self.generateSystemHardwareHeader(
+                adapterInfo: adapterSnapshot,
+                isPluggedIn: pluggedSnapshot
+            )
             var bodyLines: [String] = []
             
-            if !self.sessionLogRecords.isEmpty {
-                bodyLines = self.sessionLogRecords
+            if !recordsSnapshot.isEmpty {
+                bodyLines = recordsSnapshot
             } else {
                 let timeFmtSample = DateFormatter()
                 timeFmtSample.dateFormat = "HH:mm:ss"
                 let tStr = timeFmtSample.string(from: Date())
                 let status = CLIEngineBridge.getStatus()
                 let amps = status?.amperage_mA ?? 0
-                let temp = status?.temperature_C ?? self.temperature
-                let watts = status?.wattage_W ?? self.currentWatts
-                let stateStr = self.isHold ? "Bypass (Hold)" : (self.isCharging ? "Fast Charging" : (self.isPluggedIn ? "AC Connected" : "On Battery"))
-                let flowStr = (self.isHold || abs(amps) < 50) ? "0 mA (Resting)" : String(format: "%+d mA", amps)
+                let temp = status?.temperature_C ?? tempSnapshot
+                let watts = status?.wattage_W ?? wattsSnapshot
+                let stateStr = holdSnapshot ? "Bypass (Hold)" : (chargingSnapshot ? "Fast Charging" : (pluggedSnapshot ? "AC Connected" : "On Battery"))
 
-                bodyLines.append("\(tStr),+00:00:00,\(self.percentage)%,\(stateStr),\(amps),\(String(format: "%.2f W", abs(watts))),\(String(format: "%.3f V", Double(status?.voltage_mV ?? 0) / 1000.0)),\(String(format: "%.2f°C", temp)),\(String(format: "0x%08X", status?.notChargingReason ?? 0)),\(status?.notChargingReasonDesc ?? ""),\(status?.cycleCount ?? 0),\(status?.adapterWatts ?? 0),\(self.isLowPowerMode ? "On" : "Off"),\(self.caffeineActive ? "On" : "Off"),\(status?.deviceName ?? "-"),\(status?.voltage_mV ?? 0)")
+                bodyLines.append("\(tStr),+00:00:00,\(pctSnapshot)%,\(stateStr),\(amps),\(String(format: "%.2f W", abs(watts))),\(String(format: "%.3f V", Double(status?.voltage_mV ?? 0) / 1000.0)),\(String(format: "%.2f°C", temp)),\(String(format: "0x%08X", status?.notChargingReason ?? 0)),\(status?.notChargingReasonDesc ?? ""),\(status?.cycleCount ?? 0),\(status?.adapterWatts ?? 0),\(lpmSnapshot ? "On" : "Off"),\(caffeineSnapshot ? "On" : "Off"),\(status?.deviceName ?? "-"),\(status?.voltage_mV ?? 0)")
             }
             
             let fullContent = (headerLines + bodyLines + [
                 ",,,,,,",
-                String(format: "SUMMARY: %d samples recorded | Log File: %@", max(1, self.sessionLogRecords.count), fileUrl.lastPathComponent)
+                String(format: "SUMMARY: %d samples recorded | Log File: %@", max(1, sampleCount), fileUrl.lastPathComponent)
             ]).joined(separator: "\n") + "\n"
             
             do {
@@ -2460,6 +2476,9 @@ final class BatteryMonitor: ObservableObject {
         }
         if let wakeObs = wakeObserver {
             NSWorkspace.shared.notificationCenter.removeObserver(wakeObs)
+        }
+        if let sleepObs = willSleepObserver {
+            NSWorkspace.shared.notificationCenter.removeObserver(sleepObs)
         }
         if let focusObs = focusObserver {
             NSWorkspace.shared.notificationCenter.removeObserver(focusObs)
