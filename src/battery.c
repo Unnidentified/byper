@@ -209,6 +209,7 @@ int battery_get_adapter_watts(void) {
 const char* battery_get_not_charging_reason_desc(uint32_t reason) {
     if (reason == 0) return "Normal / Charging Allowed";
     if (reason == 16777216 || reason == 0x01000000) return "Charging On Hold (AC Bypass Active)";
+    if (reason == 0x00400001) return "Battery Fully Charged";
     if (reason == 4096 || reason == 0x00001000) return "Desktop Mode Budget Limit (Charging Active)";
     if (reason & 0x01000000) return "Charging On Hold (AC Bypass Active)";
     if (reason & 0x00001000) return "Desktop Mode Budget Limit (Charging Active)";

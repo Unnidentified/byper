@@ -567,14 +567,16 @@ bool powerui_disable_hold(void) {
                 usleep(100000);
                 kick_kernel_battery_manager();
                 battery_get_info(&bInfo);
-                if (!bInfo.acAttached || bInfo.isCharging || bInfo.notChargingReason == 0) {
+                if (!bInfo.acAttached || bInfo.isCharging || bInfo.notChargingReason == 0 ||
+                    ((bInfo.notChargingReason & 0x01000000) == 0 && bInfo.fullyCharged && bInfo.percentage >= 95)) {
                     return true;
                 }
             }
 
             // Return hardware truth
             battery_get_info(&bInfo);
-            return (!bInfo.acAttached || bInfo.isCharging || bInfo.notChargingReason == 0);
+            return (!bInfo.acAttached || bInfo.isCharging || bInfo.notChargingReason == 0 ||
+                    ((bInfo.notChargingReason & 0x01000000) == 0 && bInfo.fullyCharged && bInfo.percentage >= 95));
         }
     } @catch (NSException *e) { return false; }
 }

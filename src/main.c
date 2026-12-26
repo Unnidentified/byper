@@ -1482,7 +1482,8 @@ static int handle_verb_off(void) {
     for (int poll = 0; poll < max_polls; poll++) {
         if (battery_get_info(&bAfter)) {
             read_ok = true;
-            if (ok && (bAfter.isCharging || bAfter.notChargingReason == 0 || bAfter.amperage > 0)) {
+            if (ok && (bAfter.isCharging || bAfter.notChargingReason == 0 || bAfter.amperage > 0 ||
+                       ((bAfter.notChargingReason & 0x01000000) == 0 && bAfter.fullyCharged && bAfter.percentage >= 95))) {
                 break;
             }
         }
@@ -1499,9 +1500,11 @@ static int handle_verb_off(void) {
     double elapsed_sec = (tv_end.tv_sec - tv_start.tv_sec) + (tv_end.tv_usec - tv_start.tv_usec) / 1000000.0;
 
     // Truth-table verdict: charging really resumed only with AC attached and
-    // either an active charge or a zero not-charging reason.
+    // either an active charge, a zero not-charging reason, or a full battery
+    // with the bypass hold bit cleared (macOS holds 100% idle with NCR 0x00400001).
     bool resumed = read_ok && bAfter.acAttached &&
-                   (bAfter.isCharging || bAfter.notChargingReason == 0);
+                   (bAfter.isCharging || bAfter.notChargingReason == 0 ||
+                    ((bAfter.notChargingReason & 0x01000000) == 0 && bAfter.fullyCharged && bAfter.percentage >= 95));
 
     if (!resumed) {
         if (isatty(STDOUT_FILENO)) {
