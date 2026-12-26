@@ -54,8 +54,10 @@ fi
 # the attach ("Not allowed to attach to process") on stock machines.
 /usr/sbin/DevToolsSecurity -enable >/dev/null 2>&1 || true
 GROUPMEMBER=$(stat -f %Su /dev/console)
-if ! dscl . -read /Groups/_developer GroupMembership 2>/dev/null | grep -q "$GROUPMEMBER"; then
-    dscl . -append /Groups/_developer GroupMembership "$GROUPMEMBER" >/dev/null 2>&1 || true
+if [ -n "$GROUPMEMBER" ] && [ "$GROUPMEMBER" != "root" ]; then
+    if ! dscl . -read /Groups/_developer GroupMembership 2>/dev/null | grep -qw "$GROUPMEMBER"; then
+        dscl . -append /Groups/_developer GroupMembership "$GROUPMEMBER" >/dev/null 2>&1 || true
+    fi
 fi
 
 rm -f /tmp/byp.state
@@ -64,7 +66,7 @@ rm -f /tmp/byp.state
 # LaunchAFterInstall: run as the console user, not root; skip on uninstall
 # (the uninstall component's postinstall removes the app).
 CONSOLE_USER=$(stat -f %Su /dev/console)
-if [ "$CONSOLE_USER" != "root" ] && [ -d "$APP_PATH" ]; then
+if [ -n "$CONSOLE_USER" ] && [ "$CONSOLE_USER" != "root" ] && [ -d "$APP_PATH" ]; then
     launchctl asuser "$(id -u "$CONSOLE_USER")" sudo -u "$CONSOLE_USER" open "$APP_PATH" >/dev/null 2>&1 || true
 fi
 exit 0

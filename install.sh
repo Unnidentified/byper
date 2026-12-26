@@ -55,8 +55,8 @@ if [ -f "$DIR/completions/byp.bash" ]; then
 fi
 
 echo "[*] Installing byper.app to /Applications..."
-pkill -f "byper.app" || true
-pkill -f "/Applications/byper.app" || true
+pkill -f "byper.app/Contents/MacOS/byper" || true
+pkill -f "/Applications/byper.app/Contents/MacOS/byper" || true
 sudo rm -rf "$APP_DEST" /Applications/byp.app
 sudo cp -R "$DIR/byper.app" "$APP_DEST"
 sudo chown -R root:wheel "$APP_DEST"

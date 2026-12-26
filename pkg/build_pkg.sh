@@ -45,7 +45,15 @@ pkgbuild --nopayload --scripts uninstall-scripts --identifier "${IDENTIFIER}.uni
          --version "$VERSION" byper-uninstall-component.pkg
 
 DIST_XML="$W/Distribution.xml"
-sed "s|<title>[^<]*</title>|<title>$TITLE</title>|" "$DIR/pkg/Distribution.xml" > "$DIST_XML"
+python3 - "$DIR/pkg/Distribution.xml" "$DIST_XML" "$TITLE" <<'PY'
+import html, re, sys
+src, dst, title = sys.argv[1], sys.argv[2], sys.argv[3]
+text = open(src, encoding="utf-8").read()
+updated, count = re.subn(r"<title>[^<]*</title>", lambda _: f"<title>{html.escape(title)}</title>", text, count=1)
+if count != 1:
+    sys.exit("pkg/build_pkg.sh: expected exactly one <title> tag in Distribution.xml")
+open(dst, "w", encoding="utf-8").write(updated)
+PY
 
 productbuild --distribution "$DIST_XML" --package-path . \
              --resources "$DIR/pkg" "$PKG_NAME"

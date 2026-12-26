@@ -1,4 +1,4 @@
-# Bash completion for byp and chbypass
+# Bash completion for byper, byp, and chbypass
 
 _byp_complete() {
     local cur
@@ -6,7 +6,7 @@ _byp_complete() {
     cur="${COMP_WORDS[COMP_CWORD]}"
 
     if [[ ${COMP_CWORD} -eq 1 ]]; then
-        COMPREPLY=( $(compgen -W "on off t mon s lpm caffeinate lid logger auto json help" -- "${cur}") )
+        COMPREPLY=( $(compgen -W "on off t mon s p lpm caffeinate lid logger auto json help" -- "${cur}") )
         return 0
     fi
 
@@ -16,9 +16,16 @@ _byp_complete() {
             ;;
         caffeinate)
             if [[ ${COMP_CWORD} -eq 2 ]]; then
-                COMPREPLY=( $(compgen -W "on off auto status" -- "${cur}") )
-            elif [[ ${COMP_WORDS[2]} == auto ]]; then
-                COMPREPLY=( $(compgen -W "on off" -- "${cur}") )
+                COMPREPLY=( $(compgen -W "on off bypass auto lid charger app status" -- "${cur}") )
+            else
+                case "${COMP_WORDS[2]}" in
+                    bypass|auto|lid|charger)
+                        COMPREPLY=( $(compgen -W "on off" -- "${cur}") )
+                        ;;
+                    app)
+                        COMPREPLY=( $(compgen -W "off" -- "${cur}") )
+                        ;;
+                esac
             fi
             ;;
         lid)
@@ -47,7 +54,7 @@ _byp_complete() {
             fi
             ;;
         json)
-            COMPREPLY=( $(compgen -W "--watch -w" -- "${cur}") )
+            COMPREPLY=( $(compgen -W "power" -- "${cur}") )
             ;;
         mon)
             COMPREPLY=( $(compgen -W "--export -e" -- "${cur}") )
@@ -56,5 +63,6 @@ _byp_complete() {
     return 0
 }
 
+complete -F _byp_complete byper
 complete -F _byp_complete byp
 complete -F _byp_complete chbypass
