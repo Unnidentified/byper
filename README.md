@@ -200,4 +200,5 @@ Installed paths:
 |---|---|---|
 | FiraCode | Nikita Prokopov | [github.com/tonsky/FiraCode](https://github.com/tonsky/FiraCode) |
 
+## License
 > Released under the [MIT License](LICENSE).
