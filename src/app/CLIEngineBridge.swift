@@ -77,7 +77,9 @@ struct CLIEngineBridge {
         pkill.arguments = ["-9", "-f", "byp_cmd_"]
         try? pkill.run()
         pkill.waitUntilExit()
-        unlink("/tmp/byp_lldb.lock")
+        // Never unlink /tmp/byp_lldb.lock here: flock() releases automatically
+        // when the owner exits, and unlinking while a SUID-root worker is still
+        // running splits the lock across two inodes.
     }
     // Single-quote a string for /bin/sh, escaping embedded single quotes as
     // '\''. Paths interpolated raw into `do shell script` used to allow a quote
