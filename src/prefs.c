@@ -123,6 +123,14 @@ static CFPropertyListRef prefs_copy_value(const char *key) {
 // root's domain by accident.
 static bool prefs_run_defaults(char *const argv[]) {
     prefs_resolve();
+    char home_env[1040];
+    snprintf(home_env, sizeof(home_env), "HOME=%s", g_home);
+    char *clean_env[] = {
+        (char *)"PATH=/usr/bin:/bin:/usr/sbin:/sbin",
+        home_env,
+        (char *)"LANG=C",
+        NULL
+    };
     pid_t pid = fork();
     if (pid < 0) return false;
     if (pid == 0) {
@@ -130,7 +138,7 @@ static bool prefs_run_defaults(char *const argv[]) {
             if (setgid(g_gid) != 0) _exit(126);
             if (setuid(g_uid) != 0) _exit(126);
         }
-        execv("/usr/bin/defaults", argv);
+        execve("/usr/bin/defaults", argv, clean_env);
         _exit(127);
     }
     int status = 0;

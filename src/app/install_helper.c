@@ -21,6 +21,7 @@
 #include <unistd.h>
 #include <fcntl.h>
 #include <errno.h>
+#include <sys/stat.h>
 #include <sys/wait.h>
 
 static char *const kEnv[] = {
@@ -55,14 +56,24 @@ int main(int argc, char **argv) {
     char *app = argv[1];
     char *cli = argv[2];
 
+    // Require absolute non-symlink source paths so leading '-' or a swapped
+    // symlink cannot trick /bin/cp into copying an unintended target as root.
+    if (app[0] != '/' || cli[0] != '/') return 2;
+    struct stat app_st, cli_st;
+    if (lstat(app, &app_st) != 0 || !S_ISDIR(app_st.st_mode)) return 2;
+    if (lstat(cli, &cli_st) != 0 || !S_ISREG(cli_st.st_mode)) return 2;
+
     // The install steps, chained like the old "&&" string: stop on the first
-    // failure. Paths are argv elements, so spaces/quotes/metacharacters in them
-    // are inert.
+    // failure. Paths are argv elements after "--", so spaces, quotes, leading
+    // hyphens, and metacharacters are inert. Unlink /usr/local/bin/byper first
+    // so cp never writes through a pre-existing symlink.
     char *const rm_app[]      = { "/bin/rm", "-rf", "/Applications/byper.app", NULL };
-    char *const cp_app[]      = { "/bin/cp", "-R", app, "/Applications/byper.app", NULL };
+    char *const cp_app[]      = { "/bin/cp", "-R", "--", app, "/Applications/byper.app", NULL };
     char *const chown_app[]   = { "/usr/sbin/chown", "-R", "root:wheel", "/Applications/byper.app", NULL };
     char *const chmod_app[]   = { "/bin/chmod", "4755", "/Applications/byper.app/Contents/Resources/byper", NULL };
-    char *const cp_cli[]      = { "/bin/cp", "-f", cli, "/usr/local/bin/byper", NULL };
+    char *const mk_bin[]      = { "/bin/mkdir", "-p", "/usr/local/bin", NULL };
+    char *const rm_cli[]      = { "/bin/rm", "-f", "/usr/local/bin/byper", NULL };
+    char *const cp_cli[]      = { "/bin/cp", "-f", "--", cli, "/usr/local/bin/byper", NULL };
     char *const chown_cli[]   = { "/usr/sbin/chown", "root:wheel", "/usr/local/bin/byper", NULL };
     char *const chmod_cli[]   = { "/bin/chmod", "4755", "/usr/local/bin/byper", NULL };
 
@@ -70,6 +81,8 @@ int main(int argc, char **argv) {
     if (run(cp_app) != 0) return 1;
     if (run(chown_app) != 0) return 1;
     if (run(chmod_app) != 0) return 1;
+    if (run(mk_bin) != 0) return 1;
+    if (run(rm_cli) != 0) return 1;
     if (run(cp_cli) != 0) return 1;
     if (run(chown_cli) != 0) return 1;
     if (run(chmod_cli) != 0) return 1;

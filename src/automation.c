@@ -181,6 +181,12 @@ bool automation_low_power_mode(void) {
 }
 
 bool automation_set_low_power_mode(bool enabled) {
+    static char *const clean_env[] = {
+        (char *)"PATH=/usr/bin:/bin:/usr/sbin:/sbin",
+        (char *)"HOME=/var/root",
+        (char *)"LANG=C",
+        NULL
+    };
     pid_t pid = fork();
     if (pid < 0) return false;
     if (pid == 0) {
@@ -194,14 +200,18 @@ bool automation_set_low_power_mode(bool enabled) {
             (char *)"/usr/bin/pmset", (char *)"-a", (char *)"lowpowermode",
             (char *)(enabled ? "1" : "0"), NULL
         };
-        execv(argv[0], argv);
+        execve(argv[0], argv, clean_env);
         _exit(127);
     }
     int status = 0;
     while (waitpid(pid, &status, 0) < 0) {
         if (errno != EINTR) return false;
     }
-    return WIFEXITED(status) && WEXITSTATUS(status) == 0;
+    for (int attempt = 0; attempt < 10; attempt++) {
+        if (automation_low_power_mode() == enabled) return true;
+        usleep(50000);
+    }
+    return automation_low_power_mode() == enabled;
 }
 
 // MARK: - Caffeinate
@@ -221,6 +231,9 @@ static bool write_pid_file(const char *path, pid_t pid) {
     unlink(path);
     int fd = open(path, O_WRONLY | O_CREAT | O_EXCL | O_NOFOLLOW, 0644);
     if (fd < 0) return false;
+    if (geteuid() == 0 && prefs_user_uid() != 0) {
+        (void)fchown(fd, prefs_user_uid(), prefs_user_gid());
+    }
     char buffer[32];
     int length = snprintf(buffer, sizeof(buffer), "%d\n", (int)pid);
     ssize_t written = write(fd, buffer, (size_t)length);
@@ -250,6 +263,11 @@ bool automation_caffeinate_start(void) {
     pid_t pid = fork();
     if (pid < 0) return false;
     if (pid == 0) {
+        static char *const clean_env[] = {
+            (char *)"PATH=/usr/bin:/bin:/usr/sbin:/sbin",
+            (char *)"LANG=C",
+            NULL
+        };
         setsid();
         if (geteuid() == 0 && prefs_user_uid() != 0) {
             if (setgid(prefs_user_gid()) != 0) _exit(126);
@@ -263,7 +281,7 @@ bool automation_caffeinate_start(void) {
             if (devnull > STDERR_FILENO) close(devnull);
         }
         char *argv[] = { (char *)"/usr/bin/caffeinate", (char *)"-d", (char *)"-i", NULL };
-        execv(argv[0], argv);
+        execve(argv[0], argv, clean_env);
         _exit(127);
     }
     char path[128];
@@ -322,6 +340,12 @@ bool automation_sleep_disabled(void) {
 }
 
 bool automation_set_sleep_disabled(bool disabled) {
+    static char *const clean_env[] = {
+        (char *)"PATH=/usr/bin:/bin:/usr/sbin:/sbin",
+        (char *)"HOME=/var/root",
+        (char *)"LANG=C",
+        NULL
+    };
     pid_t pid = fork();
     if (pid < 0) return false;
     if (pid == 0) {
@@ -335,7 +359,7 @@ bool automation_set_sleep_disabled(bool disabled) {
             (char *)"/usr/bin/pmset", (char *)"-a", (char *)"disablesleep",
             (char *)(disabled ? "1" : "0"), NULL
         };
-        execv(argv[0], argv);
+        execve(argv[0], argv, clean_env);
         _exit(127);
     }
     int status = 0;
@@ -494,6 +518,9 @@ int automation_watch(const AutomationWatchOptions *options) {
     if (lock_fd < 0) {
         fprintf(stderr, "cannot open %s: %s\n", lock_path, strerror(errno));
         return 1;
+    }
+    if (geteuid() == 0 && prefs_user_uid() != 0) {
+        (void)fchown(lock_fd, prefs_user_uid(), prefs_user_gid());
     }
     if (flock(lock_fd, LOCK_EX | LOCK_NB) != 0) {
         fprintf(stderr, "another byper auto run is already running\n");

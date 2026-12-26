@@ -269,19 +269,23 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         guard let helper = Bundle.main.path(forResource: "byper-installer", ofType: nil),
               FileManager.default.isExecutableFile(atPath: helper) else { return }
 
-        var rightItem = AuthorizationItem(name: kAuthorizationRightExecute, valueLength: 0, value: nil, flags: 0)
-        var rights = AuthorizationRights(count: 1, items: &rightItem)
         var authRef: AuthorizationRef?
         let authFlags: AuthorizationFlags = [.interactionAllowed, .extendRights, .preAuthorize]
-        guard AuthorizationCreate(&rights, nil, authFlags, &authRef) == errAuthorizationSuccess,
-              let auth = authRef else { return }
+        let authStatus: OSStatus = kAuthorizationRightExecute.withCString { namePtr in
+            var rightItem = AuthorizationItem(name: namePtr, valueLength: 0, value: nil, flags: 0)
+            return withUnsafeMutablePointer(to: &rightItem) { itemsPtr in
+                var rights = AuthorizationRights(count: 1, items: itemsPtr)
+                return AuthorizationCreate(&rights, nil, authFlags, &authRef)
+            }
+        }
+        guard authStatus == errAuthorizationSuccess, let auth = authRef else { return }
         defer { AuthorizationFree(auth, []) }
 
         let appArg = strdup(projectApp)
         let cliArg = strdup(projectCli)
         defer { free(appArg); free(cliArg) }
         var argv: [UnsafeMutablePointer<CChar>?] = [appArg, cliArg, nil]
-        Self.authExecuteWithPrivileges(auth, helper, 0, &argv, nil)
+        _ = Self.authExecuteWithPrivileges(auth, helper, 0, &argv, nil)
     }
 
     // Global hotkey: Cmd+Option+B toggles bypass from anywhere (Carbon, no dependencies)

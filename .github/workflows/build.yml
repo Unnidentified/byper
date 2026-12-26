@@ -4,11 +4,11 @@ on:
   workflow_dispatch:
     inputs:
       version:
-        description: Version for the artifacts, for example 2.4.0. Defaults to 0.0.0-dev.<run>.
+        description: Version for the artifacts (plain dotted, no v prefix), for example 3.2.5. Defaults to 0.0.0-dev.<run>.
         required: false
         type: string
       release:
-        description: Publish a GitHub Release tagged v<version>.
+        description: Publish a GitHub Release tagged <version> (no v prefix).
         required: false
         type: boolean
         default: false
@@ -73,9 +73,20 @@ jobs:
             exit 0
           fi
 
+          # Starting after 3.2.4, release tags have no v prefix and
+          # CFBundleVersion must be a monotonic plain integer.
+          if [[ "$V" == v* ]]; then
+            echo "::error::Version input '$V' must not carry a v prefix."
+            exit 1
+          fi
+          build_ver="$(plutil -extract CFBundleVersion raw -o - src/app/Info.plist)"
+          if [ "$RELEASE" = "true" ] && [ "$BASE" != "3.2.4" ] && ! [[ "$build_ver" =~ ^[0-9]+$ ]]; then
+            echo "::error::CFBundleVersion '$build_ver' must be a plain integer."
+            exit 1
+          fi
           # The CLI reads CFBundleShortVersionString at build time, so the package
           # version and the app version must share a base. The pre-release suffix
-          # is free: 3.1.0-beta.1 is built from an Info.plist of 3.1.0.
+          # is free: 3.3.0-beta.1 is built from an Info.plist of 3.3.0.
           if [ "$BASE" != "$app" ]; then
             echo "::error::The version input $V disagrees with Info.plist $app. Bump Info.plist in its own commit first."
             exit 1
@@ -139,13 +150,13 @@ jobs:
       - name: Checksums
         run: |
           set -euo pipefail
-          shasum -a 256 byper-installer-*.pkg byper-installer-*.dmg > SHA256SUMS.txt
-          cat SHA256SUMS.txt
+          shasum -a 256 byper-installer-*.pkg byper-installer-*.dmg > sha256sums.txt
+          cat sha256sums.txt
 
       - name: Verify the checksums
         run: |
           set -euo pipefail
-          shasum -a 256 -c SHA256SUMS.txt
+          shasum -a 256 -c sha256sums.txt
 
       - name: Upload artifacts
         uses: actions/upload-artifact@v4
@@ -154,7 +165,7 @@ jobs:
           path: |
             byper-installer-*.pkg
             byper-installer-*.dmg
-            SHA256SUMS.txt
+            sha256sums.txt
           if-no-files-found: error
           retention-days: 14
 
@@ -179,7 +190,7 @@ jobs:
             echo "### Checksums"
             echo
             echo '```'
-            cat SHA256SUMS.txt 2>/dev/null || echo "no checksums were written"
+            cat sha256sums.txt 2>/dev/null || echo "no checksums were written"
             echo '```'
           } >> "$GITHUB_STEP_SUMMARY"
 
@@ -191,12 +202,13 @@ jobs:
           PRERELEASE: ${{ inputs.prerelease }}
         run: |
           set -euo pipefail
-          args=(--target "$GITHUB_SHA" --title "v${V}" --generate-notes)
+          python3 scripts/extract-changelog.py "$V" > release-notes.md
+          args=(--target "$GITHUB_SHA" --title "$V" --notes-file release-notes.md)
           if [ "$PRERELEASE" = "true" ]; then
             args+=(--prerelease)
           fi
-          gh release create "v${V}" \
+          gh release create "$V" \
             byper-installer-*.pkg \
             byper-installer-*.dmg \
-            SHA256SUMS.txt \
+            sha256sums.txt \
             "${args[@]}"

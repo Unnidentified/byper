@@ -132,8 +132,10 @@ bool battery_get_info(BatteryInfo *info) {
             uint8_t tbuf[32] = {0};
             uint32_t tsz = 0;
             char ttype[5] = {0};
-            if (smc_read_bytes(sConn, "TB0T", tbuf, sizeof(tbuf), &tsz, ttype) && tsz == 4) {
-                float ftemp = *(float *)tbuf;
+            if (smc_read_bytes(sConn, "TB0T", tbuf, sizeof(tbuf), &tsz, ttype) &&
+                tsz == 4 && strncmp(ttype, "flt ", 4) == 0) {
+                float ftemp = 0.0f;
+                memcpy(&ftemp, tbuf, sizeof(ftemp));
                 if (ftemp > 0.0f && ftemp < 100.0f) {
                     info->temperature = (double)ftemp;
                 }
@@ -207,6 +209,7 @@ int battery_get_adapter_watts(void) {
 const char* battery_get_not_charging_reason_desc(uint32_t reason) {
     if (reason == 0) return "Normal / Charging Allowed";
     if (reason == 16777216 || reason == 0x01000000) return "Charging On Hold (AC Bypass Active)";
+    if (reason == 0x00400001) return "Battery Fully Charged";
     if (reason == 4096 || reason == 0x00001000) return "Desktop Mode Budget Limit (Charging Active)";
     if (reason & 0x01000000) return "Charging On Hold (AC Bypass Active)";
     if (reason & 0x00001000) return "Desktop Mode Budget Limit (Charging Active)";

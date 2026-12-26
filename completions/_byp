@@ -1,4 +1,4 @@
-#compdef byp chbypass
+#compdef byp byper chbypass
 
 _byp() {
     local -a commands
@@ -8,12 +8,13 @@ _byp() {
         't:Toggle between bypass hold and normal charging'
         'mon:Launch interactive live telemetry and power flow monitor'
         's:Print one-line live status and battery temperature'
+        'p:Print hardware power rails breakdown'
         'lpm:Toggle macOS Low Power Mode (1/0, on/off)'
-        'caffeinate:Hold the display and idle sleep (on, off, auto, status)'
+        'caffeinate:Hold the display and idle sleep (on, off, bypass, lid, charger, app, status)'
         'lid:Disable or restore system sleep, the switch behind the lid condition'
         'logger:Write a CSV session log to the Desktop'
         'auto:Automation settings and the automation runner'
-        'json:Output machine-readable JSON telemetry'
+        'json:Output machine-readable JSON telemetry (or power rails)'
         'help:Show command usage and help'
     )
 
@@ -35,7 +36,16 @@ _byp() {
                     ;;
                 caffeinate)
                     local -a caffeine_opts
-                    caffeine_opts=('on:Hold the display and idle sleep' 'off:Release them' 'auto:Hold only while a bypass hold is active' 'status:Show the caffeinate state')
+                    caffeine_opts=(
+                        'on:Hold the display and idle sleep'
+                        'off:Release them'
+                        'bypass:Hold while a bypass hold is active'
+                        'auto:Alias for bypass'
+                        'lid:Hold system sleep off while armed'
+                        'charger:Hold while the charger is attached'
+                        'app:Hold while a bundle id is frontmost'
+                        'status:Show the caffeinate state'
+                    )
                     _describe -t caffeine_opts 'caffeinate action' caffeine_opts
                     ;;
                 lid)
@@ -50,12 +60,12 @@ _byp() {
                     ;;
                 auto)
                     local -a auto_opts
-                    auto_opts=('run:Run the automations until interrupted' 'plug:Bypass when the charger connects' 'login:Bypass when the runner starts at login' 'display:Bypass when an external display attaches' 'off-on-exit:Release the bypass hold when a long running command exits' 'lpm:Low Power Mode while a listed app is frontmost')
+                    auto_opts=('run:Run the automations until interrupted' 'plug:Bypass when the charger connects' 'login:Bypass when the runner starts at login' 'display:Bypass when an external display attaches' 'off-on-exit:Release the bypass hold when the automation runner exits' 'lpm:Low Power Mode while a listed app is frontmost')
                     _describe -t auto_opts 'automation' auto_opts
                     ;;
                 json)
                     local -a json_opts
-                    json_opts=('--watch:Stream NDJSON every second' '-w:Stream NDJSON')
+                    json_opts=('power:Output hardware power rails as JSON')
                     _describe -t json_opts 'json options' json_opts
                     ;;
                 mon)
@@ -68,11 +78,18 @@ _byp() {
         args)
             case $words[2] in
                 caffeinate)
-                    if [[ $words[3] == auto ]]; then
-                        local -a auto_state
-                        auto_state=('on:Hold while a bypass hold is active' 'off:Stop holding on bypass')
-                        _describe -t auto_state 'auto state' auto_state
-                    fi
+                    case $words[3] in
+                        bypass|auto|lid|charger)
+                            local -a cond_state
+                            cond_state=('on:Enable condition' 'off:Disable condition')
+                            _describe -t cond_state 'condition state' cond_state
+                            ;;
+                        app)
+                            local -a app_state
+                            app_state=('off:Disable per-app caffeinate')
+                            _describe -t app_state 'app action' app_state
+                            ;;
+                    esac
                     ;;
                 auto)
                     case $words[3] in

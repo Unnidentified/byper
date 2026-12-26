@@ -68,7 +68,7 @@ jobs:
           import os, re, sys
 
           title = os.environ['PR_TITLE']
-          types = ('feat', 'fix', 'docs', 'chore', 'ci', 'refactor')
+          types = ('feat', 'fix', 'docs', 'chore', 'ci', 'refactor', 'test')
 
           bad = []
           # GitHub appends " (#123)" to the title when it squash merges, so a
@@ -179,15 +179,27 @@ jobs:
             abort "cask version #{cask} is ahead of Info.plist #{app}"
           end
 
-          # The download URL and the pkg artifact are both built from the version
-          # stanza. A literal version in either one is the drift that ships a 404.
+          # Legacy releases through 3.2.4 used v-prefixed tags; 3.2.5 and newer
+          # use plain dotted tags with no v prefix.
           asset = 'byper-installer-#{version}.pkg'
-          abort "cask url must interpolate the version tag: #{url}" unless url.include?('v#{version}/')
+          if Gem::Version.new(cask) <= Gem::Version.new('3.2.4')
+            abort "cask url for #{cask} must use historical v tag: #{url}" unless url.include?('v#{version}/')
+          else
+            abort "cask url for #{cask} must use plain dotted tag without v prefix: #{url}" if url.include?('v#{version}/')
+            abort "cask url must interpolate the version tag: #{url}" unless url.include?('/#{version}/')
+          end
           abort "cask url must end in #{asset}: #{url}" unless url.end_with?(asset)
           abort "cask url hardcodes a version: #{url}" if url =~ /\d+\.\d+\.\d+/
           abort "cask pkg must be #{asset}: #{pkg}" unless pkg == asset
 
-          puts "cask #{cask} is not ahead of Info.plist #{app}, sha256 is 64 hex, url and pkg track the version"
+          # Starting after 3.2.4, CFBundleVersion must be a monotonic plain integer.
+          build_ver = plist[%r{<key>CFBundleVersion</key>\s*<string>([^<]+)</string>}, 1]
+          abort 'no CFBundleVersion in Info.plist' if build_ver.nil?
+          if Gem::Version.new(app) > Gem::Version.new('3.2.4')
+            abort "CFBundleVersion (#{build_ver}) must be a plain integer after 3.2.4" unless build_ver =~ /\A[0-9]+\z/
+          end
+
+          puts "cask #{cask} is not ahead of Info.plist #{app}, sha256 is 64 hex, url/pkg/build version rules ok"
           RB
 
       - name: CLI version derives from Info.plist
@@ -450,22 +462,25 @@ jobs:
             exit 1
           fi
 
-      - name: Workflow YAML parses
+      - name: Workflow YAML and release scripts parse
         run: |
           set -euo pipefail
           for f in .github/workflows/*.yml; do
             ruby -ryaml -e 'YAML.load_file(ARGV[0])' "$f"
             echo "ok: $f"
           done
+          python3 -m py_compile scripts/extract-changelog.py
+          echo "ok: scripts/extract-changelog.py"
 
       - name: Docs links and anchors
         run: |
           python3 - <<'PY'
-          import os, re, sys
+          import os, re, subprocess, sys
 
-          files = ['README.md']
-          if os.path.isdir('docs'):
-              files += [os.path.join('docs', f) for f in sorted(os.listdir('docs')) if f.endswith('.md')]
+          files = [
+              p for p in subprocess.check_output(['git', 'ls-files'], text=True).splitlines()
+              if p.endswith('.md')
+          ]
 
           def slug(heading):
               s = heading.strip().lower()
@@ -480,8 +495,8 @@ jobs:
           bad = []
           for f in files:
               text = open(f, encoding='utf-8').read()
-              for m in re.finditer(r'\]\(([^)\s]+)\)', text):
-                  target = m.group(1)
+              targets = list(re.findall(r'\]\(([^)\s]+)\)', text)) + list(re.findall(r'src="([^"]+)"', text))
+              for target in targets:
                   if target.startswith(('http://', 'https://', 'mailto:')):
                       continue
 
@@ -502,7 +517,7 @@ jobs:
                   print(f'::error::{b}')
               sys.exit(1)
 
-          print(f'All links and anchors resolve across {len(files)} files.')
+          print(f'All links, images, and anchors resolve across {len(files)} files.')
           PY
 
   compile:

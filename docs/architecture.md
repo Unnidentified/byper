@@ -50,7 +50,7 @@ has held up.
 | `byper t` | Toggle |
 | `byper s` | One-line status |
 | `byper p` | Power rails |
-| `byper json [power]` | JSON telemetry snapshot (or power rails) |
+| `byper json [power]` | JSON telemetry snapshot (or power rails breakdown when `power` or `rails` is passed) |
 | `byper mon` | Timestamped stream, `--export` writes the log |
 | `byper lpm on\|off` | Low Power Mode |
 | `byper caffeinate on\|off` | Hold the display and idle sleep |

@@ -77,7 +77,9 @@ struct CLIEngineBridge {
         pkill.arguments = ["-9", "-f", "byp_cmd_"]
         try? pkill.run()
         pkill.waitUntilExit()
-        unlink("/tmp/byp_lldb.lock")
+        // Never unlink /tmp/byp_lldb.lock here: flock() releases automatically
+        // when the owner exits, and unlinking while a SUID-root worker is still
+        // running splits the lock across two inodes.
     }
     // Single-quote a string for /bin/sh, escaping embedded single quotes as
     // '\''. Paths interpolated raw into `do shell script` used to allow a quote
@@ -164,41 +166,55 @@ struct CLIEngineBridge {
 
         do {
             try process.run()
-            // Bounded read: readDataToEndOfFile blocks until EVERY descendant
-            // closes the pipe's write end. A grandchild that outlives the CLI
-            // (softwareupdate CLT install kicked off by the first toggle, a
-            // wedged lldb worker) would hold it open and hang the toggle, the
-            // "counter counts forever" bug. Poll with a deadline instead; after
-            // 90 s kill the process and treat the round as failed.
+            // Bounded read using poll() so a grandchild holding stdout open with
+            // zero bytes written still hits the 90s deadline (FileHandle.availableData
+            // blocks forever waiting for bytes or EOF).
             let deadline = Date().addingTimeInterval(90)
+            let fd = pipe.fileHandleForReading.fileDescriptor
+            let flags = fcntl(fd, F_GETFL)
+            if flags >= 0 { _ = fcntl(fd, F_SETFL, flags | O_NONBLOCK) }
             var collected = Data()
-            let handle = pipe.fileHandleForReading
+            var buf = [UInt8](repeating: 0, count: 4096)
+            var timedOut = false
             while true {
-                let available = handle.availableData
-                if !available.isEmpty {
-                    collected.append(available)
-                    continue
-                }
-                // EOF or empty peek: stop when the process is done
-                if process.isRunning {
-                    if Date() > deadline {
-                        process.terminate()
-                        Thread.sleep(forTimeInterval: 0.2)
-                        if process.isRunning { kill(process.processIdentifier, SIGKILL) }
-                        collected.append(Data("timed out".utf8))
-                    } else {
-                        Thread.sleep(forTimeInterval: 0.1)
-                        continue
-                    }
-                }
-                // drain anything left, then finish
-                let tail = handle.availableData
-                if !tail.isEmpty { collected.append(tail) }
-                if !process.isRunning { break }
-                if Date() > deadline {
-                    process.terminate()
+                let remaining = deadline.timeIntervalSinceNow
+                if remaining <= 0 {
+                    timedOut = true
                     break
                 }
+                let waitMs = Int32(min(remaining * 1000.0, 200.0))
+                var pfd = pollfd(fd: fd, events: Int16(POLLIN | POLLHUP | POLLERR), revents: 0)
+                let ready = poll(&pfd, 1, waitMs)
+                if ready > 0 {
+                    let n = read(fd, &buf, buf.count)
+                    if n > 0 {
+                        collected.append(contentsOf: buf[0..<n])
+                        continue
+                    } else if n == 0 {
+                        break // EOF
+                    } else if errno == EAGAIN || errno == EWOULDBLOCK || errno == EINTR {
+                        continue
+                    } else {
+                        break
+                    }
+                } else if ready < 0 && errno != EINTR {
+                    break
+                }
+                if !process.isRunning {
+                    // Drain any remaining buffered bytes after child exit.
+                    while true {
+                        let n = read(fd, &buf, buf.count)
+                        if n > 0 { collected.append(contentsOf: buf[0..<n]) }
+                        else { break }
+                    }
+                    break
+                }
+            }
+            if timedOut {
+                process.terminate()
+                Thread.sleep(forTimeInterval: 0.2)
+                if process.isRunning { kill(process.processIdentifier, SIGKILL) }
+                collected.append(Data("timed out".utf8))
             }
             process.waitUntilExit()
             errPipe.fileHandleForReading.readabilityHandler = nil
@@ -221,6 +237,14 @@ struct CLIEngineBridge {
 
             return (output.trimmingCharacters(in: .whitespacesAndNewlines), status)
         } catch {
+            errPipe.fileHandleForReading.readabilityHandler = nil
+            if isPowerCmd {
+                powerProcessLock.lock()
+                if activePowerProcess === process {
+                    activePowerProcess = nil
+                }
+                powerProcessLock.unlock()
+            }
             return (error.localizedDescription, -1)
         }
     }
@@ -244,11 +268,6 @@ struct CLIEngineBridge {
     @discardableResult
     static func disableHoldSync() -> (output: String, exitCode: Int32) {
         return runCommand(["off"])
-    }
-    
-    @discardableResult
-    static func disableChargerSync() -> (output: String, exitCode: Int32) {
-        return runCommand(["disable"])
     }
     
     @discardableResult

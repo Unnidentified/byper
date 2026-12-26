@@ -237,6 +237,31 @@ static void log_step_record(const char *action, const char *result) {
     }
 }
 
+static void print_json_escaped(const char *s) {
+    putchar('"');
+    if (s) {
+        for (const unsigned char *p = (const unsigned char *)s; *p; p++) {
+            switch (*p) {
+                case '"':  fputs("\\\"", stdout); break;
+                case '\\': fputs("\\\\", stdout); break;
+                case '\b': fputs("\\b", stdout); break;
+                case '\f': fputs("\\f", stdout); break;
+                case '\n': fputs("\\n", stdout); break;
+                case '\r': fputs("\\r", stdout); break;
+                case '\t': fputs("\\t", stdout); break;
+                default:
+                    if (*p < 0x20) {
+                        printf("\\u%04x", *p);
+                    } else {
+                        putchar(*p);
+                    }
+                    break;
+            }
+        }
+    }
+    putchar('"');
+}
+
 static void print_status(bool json_output) {
     BatteryInfo info;
     if (!battery_get_info(&info)) {
@@ -268,14 +293,51 @@ static void print_status(bool json_output) {
         printf("  \"adapterCurrent_mA\": %d,\n", info.adapterCurrent_mA);
         printf("  \"adapterSelectedPdo\": %d,\n", info.adapterSelectedPdo);
         printf("  \"adapterPdoCount\": %d,\n", info.adapterPdoCount);
-        printf("  \"adapterDesc\": \"%s\",\n", info.adapterDesc);
+        printf("  \"adapterDesc\": "); print_json_escaped(info.adapterDesc); printf(",\n");
         printf("  \"pmuConfigured\": %d,\n", info.pmuConfigured);
         printf("  \"notChargingReason\": %u,\n", info.notChargingReason);
-        printf("  \"notChargingReasonDesc\": \"%s\",\n", battery_get_not_charging_reason_desc(info.notChargingReason));
-        printf("  \"serial\": \"%s\",\n", info.serial);
-        printf("  \"deviceName\": \"%s\"\n", info.deviceName);
+        printf("  \"notChargingReasonDesc\": "); print_json_escaped(battery_get_not_charging_reason_desc(info.notChargingReason)); printf(",\n");
+        printf("  \"serial\": "); print_json_escaped(info.serial); printf(",\n");
+        printf("  \"deviceName\": "); print_json_escaped(info.deviceName); printf("\n");
         printf("}\n");
     }
+}
+
+static void print_power_breakdown_json(void) {
+    BatteryInfo info;
+    PowerBreakdown pb;
+    if (!battery_get_info(&info) || !power_sample_breakdown(&pb)) {
+        printf("{}\n");
+        exit(3);
+    }
+    const char *state_word = !info.acAttached ? "on battery" : (pb.is_hold ? "hold" : (info.isCharging ? "charging" : "idle"));
+    printf("{\n");
+    printf("  \"state\": "); print_json_escaped(state_word); printf(",\n");
+    printf("  \"percentage\": %d,\n", info.percentage);
+    printf("  \"acAttached\": %s,\n", info.acAttached ? "true" : "false");
+    printf("  \"isCharging\": %s,\n", info.isCharging ? "true" : "false");
+    printf("  \"holdActive\": %s,\n", pb.is_hold ? "true" : "false");
+    printf("  \"temperature_C\": %.1f,\n", info.temperature);
+    printf("  \"notChargingReason\": %u,\n", info.notChargingReason);
+    printf("  \"dcIn_W\": %.2f,\n", (double)pb.dc_in_w);
+    printf("  \"adapterWatts\": %d,\n", info.adapterWatts);
+    printf("  \"adapterVoltage_mV\": %d,\n", info.adapterVoltage_mV);
+    printf("  \"adapterCurrent_mA\": %d,\n", info.adapterCurrent_mA);
+    printf("  \"adapterDesc\": "); print_json_escaped(info.adapterDesc); printf(",\n");
+    printf("  \"systemLoad_W\": %.2f,\n", pb.total_system_w);
+    printf("  \"battery_W\": %.2f,\n", pb.battery_w);
+    printf("  \"battery_mA\": %d,\n", pb.battery_ma);
+    printf("  \"battery_mV\": %d,\n", pb.battery_mv);
+    printf("  \"soc_W\": %.2f,\n", (double)pb.soc_w);
+    printf("  \"dram_W\": %.2f,\n", (double)pb.dram_w);
+    printf("  \"pmic_W\": %.2f,\n", (double)pb.pmic_w);
+    printf("  \"ppmc_W\": %.2f,\n", (double)pb.pkg_w);
+    printf("  \"hiPower_W\": %.2f,\n", (double)pb.hi_pwr_w);
+    printf("  \"railsSum_W\": %.2f,\n", (double)(pb.soc_w + pb.dram_w + pb.pmic_w + pb.pkg_w));
+    printf("  \"cell1_mV\": %u,\n", pb.cell1_mv);
+    printf("  \"cell2_mV\": %u,\n", pb.cell2_mv);
+    printf("  \"cell3_mV\": %u\n", pb.cell3_mv);
+    printf("}\n");
 }
 
 static void print_status_quick(void) {
@@ -539,6 +601,7 @@ static void live_view_run(void) {
     g_live_running = true;
     signal(SIGINT, handle_live_sig);
     signal(SIGTERM, handle_live_sig);
+    signal(SIGHUP, handle_live_sig);
 
     bool is_tty = isatty(STDOUT_FILENO);
 
@@ -970,10 +1033,6 @@ static void live_view_run(void) {
                 char flip_res[64];
                 snprintf(flip_res, sizeof(flip_res), "state changed to %s", cur_state_str);
                 log_step_record("observed,external", flip_res);
-            } else {
-                char frame_res[64];
-                snprintf(frame_res, sizeof(frame_res), "state:%s", cur_state_str);
-                log_step_record("frame", frame_res);
             }
             last_state = cur_state;
         }
@@ -1258,7 +1317,7 @@ static void live_view_run(void) {
                     printf("  " CLR_BRIGHT_YELLOW "[e]" CLR_RESET " " CLR_BRIGHT_YELLOW "[/]" CLR_RESET " " CLR_DIM_YELLOW "writing session log..." CLR_RESET "\033[K\n\033[J");
                     fflush(stdout);
 
-                    char exp_path[256] = {0};
+                    char exp_path[1024] = {0};
                     log_step_record("key:e", "writing session log");
                     int lines = export_session_log(exp_path, sizeof(exp_path));
                     if (lines >= 0) {
@@ -1423,7 +1482,8 @@ static int handle_verb_off(void) {
     for (int poll = 0; poll < max_polls; poll++) {
         if (battery_get_info(&bAfter)) {
             read_ok = true;
-            if (ok && (bAfter.isCharging || bAfter.notChargingReason == 0 || bAfter.amperage > 0)) {
+            if (ok && (bAfter.isCharging || bAfter.notChargingReason == 0 || bAfter.amperage > 0 ||
+                       ((bAfter.notChargingReason & 0x01000000) == 0 && bAfter.fullyCharged && bAfter.percentage >= 95))) {
                 break;
             }
         }
@@ -1440,9 +1500,11 @@ static int handle_verb_off(void) {
     double elapsed_sec = (tv_end.tv_sec - tv_start.tv_sec) + (tv_end.tv_usec - tv_start.tv_usec) / 1000000.0;
 
     // Truth-table verdict: charging really resumed only with AC attached and
-    // either an active charge or a zero not-charging reason.
+    // either an active charge, a zero not-charging reason, or a full battery
+    // with the bypass hold bit cleared (macOS holds 100% idle with NCR 0x00400001).
     bool resumed = read_ok && bAfter.acAttached &&
-                   (bAfter.isCharging || bAfter.notChargingReason == 0);
+                   (bAfter.isCharging || bAfter.notChargingReason == 0 ||
+                    ((bAfter.notChargingReason & 0x01000000) == 0 && bAfter.fullyCharged && bAfter.percentage >= 95));
 
     if (!resumed) {
         if (isatty(STDOUT_FILENO)) {
@@ -1817,6 +1879,10 @@ static int handle_caffeinate(int argc, char *argv[]) {
             printf("caffeinate per app: off\n");
             return 0;
         }
+        if (!valid_bundle_id(argv[3])) {
+            fprintf(stderr, "invalid bundle id: %s\n", argv[3]);
+            return 1;
+        }
         // Additive and idempotent: the app's picker is a set, so the CLI adds to
         // it rather than replacing a selection the user made in the UI.
         char **apps = NULL;
@@ -2176,9 +2242,10 @@ int main(int argc, char *argv[]) {
 
     const char *cmd = argv[1];
 
-    // ON / HOLD / BYPASS (on, -on, h, -h, hold, bypass)
+    // ON / HOLD / BYPASS (on, -on, h, hold, bypass)
+    // -h is reserved for help below so it never engages bypass by surprise.
     if (strcmp(cmd, "on") == 0 || strcmp(cmd, "-on") == 0 || strcmp(cmd, "h") == 0 ||
-        strcmp(cmd, "-h") == 0 || strcmp(cmd, "hold") == 0 || strcmp(cmd, "bypass") == 0) {
+        strcmp(cmd, "hold") == 0 || strcmp(cmd, "bypass") == 0) {
         return handle_verb_on();
     }
 
@@ -2193,7 +2260,7 @@ int main(int argc, char *argv[]) {
     if (strcmp(cmd, "mon") == 0 || strcmp(cmd, "-m") == 0 || strcmp(cmd, "-mon") == 0 ||
         strcmp(cmd, "log") == 0 || strcmp(cmd, "w") == 0 || strcmp(cmd, "watch") == 0) {
         if (argc > 2 && (strcmp(argv[2], "--export") == 0 || strcmp(argv[2], "-e") == 0)) {
-            char exp_path[256] = {0};
+            char exp_path[1024] = {0};
             int lines = export_session_log(exp_path, sizeof(exp_path));
             if (lines >= 0) {
                 printf("written: %s (%d lines)\n", exp_path, lines);
@@ -2228,24 +2295,36 @@ int main(int argc, char *argv[]) {
         return handle_toggle();
     }
 
-    // JSON (j, -j, json)
+    // JSON (j, -j, json [power])
     if (strcmp(cmd, "j") == 0 || strcmp(cmd, "-j") == 0 || strcmp(cmd, "json") == 0) {
-        print_status(true);
+        if (argc > 2 && (strcmp(argv[2], "power") == 0 || strcmp(argv[2], "rails") == 0)) {
+            print_power_breakdown_json();
+        } else {
+            print_status(true);
+        }
         return 0;
     }
 
     // LOW POWER MODE (lpm, lowpower)
     if (strcmp(cmd, "lpm") == 0 || strcmp(cmd, "lowpower") == 0) {
-        if (argc > 2) {
-            if (strcmp(argv[2], "1") == 0 || strcmp(argv[2], "on") == 0 || strcmp(argv[2], "true") == 0) {
-                char *const a[] = { "/usr/bin/pmset", "-a", "lowpowermode", "1", NULL };
-                return run_tool(a);
-            } else if (strcmp(argv[2], "0") == 0 || strcmp(argv[2], "off") == 0 || strcmp(argv[2], "false") == 0) {
-                char *const a[] = { "/usr/bin/pmset", "-a", "lowpowermode", "0", NULL };
-                return run_tool(a);
-            }
+        bool enable;
+        if (argc < 3 || !parse_on_off(argv[2], &enable)) {
+            fprintf(stderr, "usage: byper lpm on|off\n");
+            return 1;
         }
-        return 1;
+        char *const a[] = { "/usr/bin/pmset", "-a", "lowpowermode", (char *)(enable ? "1" : "0"), NULL };
+        int rc = run_tool(a);
+        // pmset can exit 0 when refused for lack of root on some macOS builds;
+        // verify the actual power state before reporting success.
+        for (int attempt = 0; attempt < 10; attempt++) {
+            if (automation_low_power_mode() == enable) return 0;
+            usleep(50000);
+        }
+        if (rc == 0 && automation_low_power_mode() != enable) {
+            fprintf(stderr, "lpm: change not confirmed, pmset needs root\n");
+            return 1;
+        }
+        return rc != 0 ? rc : 1;
     }
 
     // CAFFEINATE
@@ -2270,7 +2349,7 @@ int main(int argc, char *argv[]) {
 
     // EXPORT
     if (strcmp(cmd, "--export") == 0 || strcmp(cmd, "-e") == 0 || strcmp(cmd, "export") == 0) {
-        char exp_path[256] = {0};
+        char exp_path[1024] = {0};
         int lines = export_session_log(exp_path, sizeof(exp_path));
         if (lines >= 0) {
             printf("written: %s (%d lines)\n", exp_path, lines);
