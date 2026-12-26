@@ -212,8 +212,10 @@ static void posix_spawn_and_wait(pid_t agent_pid, int stdin_fd, const char *scri
     posix_spawn_file_actions_init(&actions);
     posix_spawn_file_actions_adddup2(&actions, stdin_fd, STDIN_FILENO);
     int devnull = open("/dev/null", O_WRONLY);
-    posix_spawn_file_actions_adddup2(&actions, devnull, STDOUT_FILENO);
-    posix_spawn_file_actions_adddup2(&actions, devnull, STDERR_FILENO);
+    if (devnull >= 0) {
+        posix_spawn_file_actions_adddup2(&actions, devnull, STDOUT_FILENO);
+        posix_spawn_file_actions_adddup2(&actions, devnull, STDERR_FILENO);
+    }
 
     pid_t child;
     if (posix_spawn(&child, exec_path, &actions, NULL, (char *const *)lldb_argv, g_child_env) == 0) {
@@ -221,7 +223,7 @@ static void posix_spawn_and_wait(pid_t agent_pid, int stdin_fd, const char *scri
         while (waitpid(child, &st, 0) < 0 && errno == EINTR) {}
     }
     posix_spawn_file_actions_destroy(&actions);
-    close(devnull);
+    if (devnull >= 0) close(devnull);
 }
 
 static void run_lldb_script(const char *script_path) {
@@ -229,7 +231,7 @@ static void run_lldb_script(const char *script_path) {
         unlink(script_path); // no lldb (install kicked off); verify poll reports truth
         return;
     }
-    int lock_fd = open(BYP_LLDB_LOCK_PATH, O_RDWR | O_CREAT | O_NOFOLLOW, 0600);
+    int lock_fd = open(BYP_LLDB_LOCK_PATH, O_RDWR | O_CREAT | O_NOFOLLOW | O_CLOEXEC, 0600);
     bool locked = false;
     if (lock_fd >= 0) {
         fchmod(lock_fd, 0666); // let non-root dev builds contend a root-made lock
@@ -265,6 +267,8 @@ static void run_lldb_script(const char *script_path) {
         unlink(script_path);
         return;
     }
+    fcntl(pipefd[0], F_SETFD, FD_CLOEXEC);
+    fcntl(pipefd[1], F_SETFD, FD_CLOEXEC);
     const char *env_pw = getenv("BYP_SUDO_PASS");
     if (env_pw && *env_pw) {
         ssize_t pw = write(pipefd[1], env_pw, strlen(env_pw));
@@ -330,8 +334,11 @@ static void run_lldb_script(const char *script_path) {
     int devnull = getenv("BYP_LLDB_DEBUG")
         ? open("/tmp/byp_lldb_debug.log", O_WRONLY | O_CREAT | O_APPEND | O_NOFOLLOW, 0600)
         : open("/dev/null", O_WRONLY);
-    posix_spawn_file_actions_adddup2(&actions, devnull, STDOUT_FILENO);
-    posix_spawn_file_actions_adddup2(&actions, devnull, STDERR_FILENO);
+    if (devnull < 0) devnull = open("/dev/null", O_WRONLY);
+    if (devnull >= 0) {
+        posix_spawn_file_actions_adddup2(&actions, devnull, STDOUT_FILENO);
+        posix_spawn_file_actions_adddup2(&actions, devnull, STDERR_FILENO);
+    }
 
     pid_t child;
     if (posix_spawn(&child, exec_path, &actions, NULL, (char *const *)lldb_argv, g_child_env) == 0) {
@@ -348,7 +355,7 @@ static void run_lldb_script(const char *script_path) {
     }
     posix_spawn_file_actions_destroy(&actions);
     close(pipefd[0]);
-    close(devnull);
+    if (devnull >= 0) close(devnull);
     close(lock_fd); // releases the flock for the next round
     unlink(script_path);
     _exit(0);

@@ -12,7 +12,9 @@ static float read_smc_float(io_connect_t conn, const char *key) {
     if (!conn) return 0.0f;
     uint8_t buf[4] = {0};
     uint32_t sz = 0;
-    if (smc_read_bytes(conn, key, buf, sizeof(buf), &sz, NULL)) {
+    char type[5] = {0};
+    if (smc_read_bytes(conn, key, buf, sizeof(buf), &sz, type) &&
+        sz == 4 && strncmp(type, "flt ", 4) == 0) {
         float f = 0.0f;
         memcpy(&f, buf, 4);
         return f;
@@ -45,11 +47,14 @@ bool power_sample_breakdown(PowerBreakdown *pb) {
         pb->hi_pwr_w = read_smc_float(conn, "PHPM");
         pb->dc_in_w = read_smc_float(conn, "PDTR");
 
-        uint8_t buf[2];
-        uint32_t sz;
-        if (smc_read_bytes(conn, "BC1V", buf, sizeof(buf), &sz, NULL)) pb->cell1_mv = (buf[1] << 8) | buf[0];
-        if (smc_read_bytes(conn, "BC2V", buf, sizeof(buf), &sz, NULL)) pb->cell2_mv = (buf[1] << 8) | buf[0];
-        if (smc_read_bytes(conn, "BC3V", buf, sizeof(buf), &sz, NULL)) pb->cell3_mv = (buf[1] << 8) | buf[0];
+        uint8_t buf[2] = {0};
+        uint32_t sz = 0;
+        char type[5] = {0};
+        if (smc_read_bytes(conn, "BC1V", buf, sizeof(buf), &sz, type) && sz == 2 && strncmp(type, "ui16", 4) == 0) pb->cell1_mv = (uint16_t)((buf[1] << 8) | buf[0]);
+        memset(buf, 0, sizeof(buf)); sz = 0; memset(type, 0, sizeof(type));
+        if (smc_read_bytes(conn, "BC2V", buf, sizeof(buf), &sz, type) && sz == 2 && strncmp(type, "ui16", 4) == 0) pb->cell2_mv = (uint16_t)((buf[1] << 8) | buf[0]);
+        memset(buf, 0, sizeof(buf)); sz = 0; memset(type, 0, sizeof(type));
+        if (smc_read_bytes(conn, "BC3V", buf, sizeof(buf), &sz, type) && sz == 2 && strncmp(type, "ui16", 4) == 0) pb->cell3_mv = (uint16_t)((buf[1] << 8) | buf[0]);
 
         smc_close(conn);
     }
