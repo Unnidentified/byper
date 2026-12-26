@@ -160,11 +160,7 @@ Run the .pkg and choose `Uninstall` (its postinstall removes every trace, includ
 
 ![Divider](./assets/divider.svg)
 
-`byper` must have `SUID` privileges in order to work, you can't just copy the .app to another computer and expect it to work (it won't, unless you reinstall it using the .pkg from the releases page). Check the permissions with:
-
-```bash
-ls -la /usr/local/bin/byper /Applications/byper.app/Contents/Resources/byper
-```
+`byper` must have `SUID` privileges in order to work, you can't just copy the .app to another computer and expect it to work (it won't, unless you reinstall it using the .pkg from the releases page).
 
 ![Divider](./assets/divider.svg)
 
@@ -196,14 +192,12 @@ Installed paths:
 
 ![Divider](./assets/divider.svg)
 
-## License
 
-Released under the [MIT License](LICENSE).
-
-![Divider](./assets/divider.svg)
 
 ## Credits
 
 | Project | Author | Link |
 |---|---|---|
 | FiraCode | Nikita Prokopov | [github.com/tonsky/FiraCode](https://github.com/tonsky/FiraCode) |
+
+> Released under the [MIT License](LICENSE).
