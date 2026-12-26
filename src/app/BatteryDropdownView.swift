@@ -839,76 +839,81 @@ struct BatteryDropdownView: View {
                                     .padding(.bottom, 6)
                                     .padding(.horizontal, 4)
                             }
-                            HStack(spacing: 4) {
-                                loggerRecordButton()
+                            VStack(alignment: .leading, spacing: 6) {
+                                HStack(spacing: 6) {
+                                    loggerRecordButton()
 
-                                // Live Seconds Counter & Status
-                                VStack(alignment: .leading, spacing: 1) {
-                                    HStack(spacing: 4) {
-                                        if monitor.isRecordingLog {
-                                            Circle()
-                                                .fill(Color.red)
-                                                .frame(width: 4.5, height: 4.5)
-                                            Text("REC \(formatLogDuration(monitor.recordingDurationSec))")
-                                                .font(.custom("FiraCode-Bold", size: 10.5))
-                                                .foregroundColor(.white)
-                                        } else if monitor.recordingDurationSec > 0 {
-                                            Text("PAUSED \(formatLogDuration(monitor.recordingDurationSec))")
-                                                .font(.custom("FiraCode-SemiBold", size: 10.5))
-                                                .foregroundColor(Color(white: 0.7))
-                                        } else {
-                                            HStack(spacing: 4) {
-                                                Text("Logger")
-                                                    .font(.custom("FiraCode-Medium", size: 10.5))
+                                    // Live Seconds Counter & Status
+                                    VStack(alignment: .leading, spacing: 1) {
+                                        HStack(spacing: 4) {
+                                            if monitor.isRecordingLog {
+                                                Circle()
+                                                    .fill(Color.red)
+                                                    .frame(width: 4.5, height: 4.5)
+                                                Text("REC \(formatLogDuration(monitor.recordingDurationSec))")
+                                                    .font(.custom("FiraCode-Bold", size: 10.5))
                                                     .foregroundColor(.white)
-                                                
+                                                    .fixedSize(horizontal: true, vertical: false)
+                                            } else if monitor.recordingDurationSec > 0 {
+                                                Text("PAUSED \(formatLogDuration(monitor.recordingDurationSec))")
+                                                    .font(.custom("FiraCode-SemiBold", size: 10.5))
+                                                    .foregroundColor(Color(white: 0.7))
+                                                    .fixedSize(horizontal: true, vertical: false)
+                                            } else {
+                                                HStack(spacing: 4) {
+                                                    Text("Logger")
+                                                        .font(.custom("FiraCode-Medium", size: 10.5))
+                                                        .foregroundColor(.white)
+                                                        .fixedSize(horizontal: true, vertical: false)
+                                                    
+                                                    Button(action: {
+                                                        monitor.showLoggerInfo.toggle()
+                                                    }) {
+                                                        Image(systemName: "info.circle")
+                                                            .font(.system(size: 9))
+                                                            .foregroundColor(Color(white: 0.5))
+                                                    }
+                                                    .buttonStyle(.plain)
+                                                }
+                                            }
+
+                                            // Simple Reset Button (Next to the timer)
+                                            if monitor.recordingDurationSec > 0 || monitor.isRecordingLog {
                                                 Button(action: {
-                                                    monitor.showLoggerInfo.toggle()
+                                                    monitor.resetLogRecording()
                                                 }) {
-                                                    Image(systemName: "info.circle")
-                                                        .font(.system(size: 9))
-                                                        .foregroundColor(Color(white: 0.5))
+                                                    Image(systemName: "arrow.counterclockwise")
+                                                        .font(.custom("FiraCode-Bold", size: 8))
+                                                        .foregroundColor(Color(white: 0.55))
+                                                        .padding(2.5)
+                                                        .background(Circle().fill(Color.white.opacity(0.08)))
                                                 }
                                                 .buttonStyle(.plain)
+                                                .help("Reset session log counter")
                                             }
                                         }
 
-                                        // Simple Reset Button (Next to the timer)
-                                        if monitor.recordingDurationSec > 0 || monitor.isRecordingLog {
-                                            Button(action: {
-                                                monitor.resetLogRecording()
-                                            }) {
-                                                Image(systemName: "arrow.counterclockwise")
-                                                    .font(.custom("FiraCode-Bold", size: 8))
-                                                    .foregroundColor(Color(white: 0.55))
-                                                    .padding(2.5)
-                                                    .background(Circle().fill(Color.white.opacity(0.08)))
-                                            }
-                                            .buttonStyle(.plain)
-                                            .help("Reset session log counter")
-                                        }
+                                        Text(monitor.exportMessage.isEmpty ? (monitor.isRecordingLog ? "\(monitor.recordedSampleCount) samples" : "Live session CSV") : monitor.exportMessage)
+                                            .font(.custom("FiraCode-Regular", size: 8.5))
+                                            .foregroundColor(monitor.exportMessage.isEmpty ? Color(white: 0.5) : Self.neonMintTeal)
+                                            .lineLimit(1)
                                     }
 
-                                    Text(monitor.exportMessage.isEmpty ? (monitor.isRecordingLog ? "\(monitor.recordedSampleCount) samples" : "Log CSV to Desktop") : monitor.exportMessage)
-                                        .font(.custom("FiraCode-Regular", size: 8.5))
-                                        .foregroundColor(monitor.exportMessage.isEmpty ? Color(white: 0.5) : Self.neonMintTeal)
-                                        .lineLimit(1)
+                                    Spacer(minLength: 0)
                                 }
-
-                                Spacer(minLength: 4)
 
                                 // Export Button (Saves snapshot & keeps recording going if active)
                                 Button(action: {
                                     onExportLog?()
                                 }) {
-                                    HStack(spacing: 3) {
+                                    HStack(spacing: 4) {
+                                        Spacer(minLength: 0)
                                         Image(systemName: "arrow.down.doc.fill")
                                             .font(.custom("FiraCode-Regular", size: 8.5))
-                                        Text("Export")
-                                            .font(.custom("FiraCode-SemiBold", size: 10))
+                                        Text("Export CSV")
+                                            .font(.custom("FiraCode-SemiBold", size: 9.5))
+                                        Spacer(minLength: 0)
                                     }
-                                    .fixedSize(horizontal: true, vertical: false)
-                                    .padding(.horizontal, 6)
                                     .padding(.vertical, 3.5)
                                     .background(RoundedRectangle(cornerRadius: 5).fill(Color.white.opacity(0.12)))
                                     .foregroundColor(.white)
