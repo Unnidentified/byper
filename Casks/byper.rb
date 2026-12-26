@@ -1,8 +1,8 @@
 cask "byper" do
-  version "3.2.4"
-  sha256 "ce34661a0922ef65ca51efe3a5564e6067859f5cc3bf8f0fdffa8eb63d9c639e"
+  version "3.2.5"
+  sha256 "d647e71fd1deaad64d81b7e0ec42341355f691dc632f088b3197fbc9c83a871f"
 
-  url "https://github.com/Unnidentified/byper/releases/download/v#{version}/byper-installer-#{version}.pkg"
+  url "https://github.com/Unnidentified/byper/releases/download/#{version}/byper-installer-#{version}.pkg"
   name "byper"
   desc "Charge bypass and battery toolkit for Apple Silicon Macs"
   homepage "https://byper.org/"
