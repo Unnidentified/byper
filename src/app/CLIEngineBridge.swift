@@ -48,11 +48,23 @@ struct CLIEngineBridge {
         return nil
     }
     
+    static var helperInstaller: (() -> Bool)? = nil
+    static var allowInstallPrompts: Bool = true
+
+    static func isCliSuidRoot(at path: String) -> Bool {
+        var st = stat()
+        guard stat(path, &st) == 0 else { return false }
+        return (st.st_mode & S_IFMT) == S_IFREG
+            && st.st_uid == 0
+            && (st.st_mode & S_ISUID) != 0
+            && FileManager.default.isExecutableFile(atPath: path)
+    }
+
     static var isHelperInstalled: Bool {
-        guard let path = resolvedCliPath, path.hasPrefix("/usr/local/bin") else {
+        guard let path = resolvedCliPath, path.hasPrefix("/usr/local/bin/") else {
             return false
         }
-        return FileManager.default.isExecutableFile(atPath: path)
+        return isCliSuidRoot(at: path)
     }
     
     private static var activePowerProcess: Process?
@@ -99,6 +111,9 @@ struct CLIEngineBridge {
 
     @discardableResult
     static func installHelperWithAdminPrivileges() -> Bool {
+        if let installer = helperInstaller {
+            return installer()
+        }
         guard let bundledPath = Bundle.main.resourceURL?.appendingPathComponent("byper").path ?? Bundle.main.path(forResource: "byper", ofType: nil),
               FileManager.default.fileExists(atPath: bundledPath) else {
             return false
@@ -125,14 +140,15 @@ struct CLIEngineBridge {
         // verify window, the old code only offered the admin install AFTER such a
         // failure (endless counter, then a pointless prompt). Install the SUID
         // helper up front so the very first command works.
-        if allowPrompt && !isHelperInstalled,
+        let canPrompt = allowPrompt && allowInstallPrompts
+        if canPrompt && !isHelperInstalled,
            let bundled = Bundle.main.path(forResource: "byper", ofType: nil),
            FileManager.default.isExecutableFile(atPath: bundled) {
             installHelperWithAdminPrivileges()
         }
 
         var binaryPath = resolvedCliPath
-        if binaryPath == nil && allowPrompt {
+        if binaryPath == nil && canPrompt {
             if installHelperWithAdminPrivileges() {
                 binaryPath = resolvedCliPath
             }
@@ -229,7 +245,7 @@ struct CLIEngineBridge {
             let status = process.terminationStatus
 
             // If command failed with permission error and we haven't prompted yet, try installing helper
-            if status != 0 && allowPrompt && !isHelperInstalled {
+            if status != 0 && canPrompt && !isHelperInstalled {
                 if installHelperWithAdminPrivileges() {
                     return runCommand(args, allowPrompt: false)
                 }
