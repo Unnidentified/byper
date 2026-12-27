@@ -93,23 +93,26 @@ enum PopoverTuning {
     static let rimFadeInset: CGFloat = 0.16
 
     // Status item selection pill. AppKit draws its own 46 x 24 pt press pill
-    // only while the button is tracking, and macOS 27 draws it even when
-    // cell highlighting is cleared. A custom 46 pt subview gets clipped flat at
-    // the 42 pt status window edge, so our pill stays sized to the 42 pt window
-    // (42 x 24 pt) to keep both caps round, and stays hidden while the button
-    // is actively pressed so the two pills never stack into a double oval.
-    static let pillOverhangX: CGFloat = 0.25
-    static let pillOverhangY: CGFloat = 1
-    // Measured on macOS 27.3 against stock status items (Control Center, input
-    // menu, and AppKit's own press pill): both light and dark bar pills are
-    // translucent washes, not opaque fills.
-    // Light bar: stock Control Center and input menu darken the bar by ~3 to 4%
-    // over wallpaper texture (plus blur); 6% black stays visible without blur
-    // and avoids the old opaque bright-grey sticker (215, 220, 224).
-    static let pillLightFillOpacity: CGFloat = 0.06
-    // Dark bar: stock Control Center measured ~12% white, input menu ~13%, and
-    // AppKit's press pill ~13.5%.
-    static let pillFillOpacity: CGFloat = 0.13
+    // only while the button is tracking, and macOS 27 draws it even when cell
+    // highlighting is cleared. A subview inside the 42 pt status window gets
+    // clipped flat past 42 pt (causing the pill to jump 42 <-> 46 pt and dim
+    // on click), so the open-state pill lives in its own click-through window
+    // ordered below the status window at the exact measured 46 x 24 pt native
+    // frame: 1.5 pt left overhang, 2.5 pt right overhang relative to the 42 pt
+    // status window, 4.5 pt below the bar top (1 pt above/below the 22 pt button).
+    static let pillWidth: CGFloat = 46.0
+    static let pillHeight: CGFloat = 24.0
+    static let pillLeftOffsetFromWindow: CGFloat = -1.5
+    static let pillTopOffsetFromWindowTop: CGFloat = 4.5
+    // Measured on macOS 27.3 in sRGB against the native press pill and stock
+    // status items (Control Center, input menu, adbpull):
+    // - Pure black bar: AppKit press pill rendered (38, 38, 38) on (0, 0, 0),
+    //   which is sRGB white at 0.149 (adbpull rendered (35, 35, 35)).
+    // - Light bar: Control Center and input menu darken the bar by ~3 to 4%
+    //   over wallpaper texture; 4% sRGB black matches without turning heavy or
+    //   showing a bright sticker.
+    static let pillLightFillOpacity: CGFloat = 0.04
+    static let pillFillOpacity: CGFloat = 0.15
 
     // Fallback shell: macOS before 26, or Reduce Transparency.
     static let solidShell = Color(red: 0.11, green: 0.10, blue: 0.10)
@@ -519,8 +522,8 @@ final class StatusPillView: NSView {
 
     private func applyAppearance() {
         let color: NSColor = barIsDark
-            ? NSColor(white: 1, alpha: PopoverTuning.pillFillOpacity)
-            : NSColor(white: 0, alpha: PopoverTuning.pillLightFillOpacity)
+            ? NSColor(srgbRed: 1, green: 1, blue: 1, alpha: PopoverTuning.pillFillOpacity)
+            : NSColor(srgbRed: 0, green: 0, blue: 0, alpha: PopoverTuning.pillLightFillOpacity)
         CATransaction.begin()
         CATransaction.setDisableActions(true)
         layer?.backgroundColor = color.cgColor
@@ -599,13 +602,18 @@ final class PopoverPanelController: NSObject {
     private var closeToken = 0
     private var lastOutsideDismissTimestamp: TimeInterval?
     private var pillRequested = false
+    private var pillPanel: NSPanel?
     private var pillView: StatusPillView?
     private var pressPollTimer: Timer?
+    private var buttonWindowMoveObserver: NSObjectProtocol?
 
     /// Menu bar tone for the pill. AppDelegate feeds it from the button's
     /// vibrant appearance, the same signal the icon follows.
     var menuBarIsDark: Bool = true {
-        didSet { pillView?.barIsDark = menuBarIsDark }
+        didSet {
+            pillView?.barIsDark = menuBarIsDark
+            pillPanel?.displayIfNeeded()
+        }
     }
 
     var onShow: (() -> Void)?
@@ -628,41 +636,113 @@ final class PopoverPanelController: NSObject {
         hosting.view.layer?.backgroundColor = NSColor.clear.cgColor
     }
 
-    /// Shows or hides the selection pill behind the status item. The pill is
-    /// ours, so it changes once per open and once per close, and hides only
-    /// while AppKit is drawing its own press highlight so the two never stack.
+    /// Shows or hides the selection pill behind the status item. It lives in a
+    /// click-through panel ordered below the status window so it matches
+    /// AppKit's unclipped 46 x 24 pt native press capsule exactly, and hides
+    /// only while AppKit is drawing that press capsule so the two never stack.
     private func setPill(_ on: Bool) {
-        guard let button = anchorButton else { return }
-        guard let container = button.superview else { return }
+        guard let button = anchorButton, let buttonWindow = button.window else { return }
         pillRequested = on
-        if pillView == nil {
-            let pill = StatusPillView(frame: pillFrame(for: button))
-            pill.autoresizingMask = []
-            pill.barIsDark = menuBarIsDark
-            pill.isHidden = true
-            container.addSubview(pill, positioned: .below, relativeTo: button)
-            pillView = pill
-        } else if let pill = pillView, pill.superview !== container {
-            pill.removeFromSuperview()
-            container.addSubview(pill, positioned: .below, relativeTo: button)
+        let target = pillScreenFrame(for: buttonWindow, button: button)
+        let pad: CGFloat = 2.0
+        let panelOrigin = NSPoint(x: floor(target.minX) - pad, y: floor(target.minY) - pad)
+        let panelFrame = NSRect(
+            x: panelOrigin.x,
+            y: panelOrigin.y,
+            width: ceil(target.maxX - panelOrigin.x) + pad,
+            height: ceil(target.maxY - panelOrigin.y) + pad
+        )
+        let localFrame = NSRect(
+            x: target.minX - panelOrigin.x,
+            y: target.minY - panelOrigin.y,
+            width: target.width,
+            height: target.height
+        )
+        if pillPanel == nil {
+            let p = NSPanel(
+                contentRect: panelFrame,
+                styleMask: [.borderless, .nonactivatingPanel],
+                backing: .buffered,
+                defer: false
+            )
+            p.isOpaque = false
+            p.backgroundColor = .clear
+            p.hasShadow = false
+            p.ignoresMouseEvents = true
+            p.hidesOnDeactivate = false
+            p.animationBehavior = .none
+            p.level = buttonWindow.level
+            p.collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary]
+            let container = NSView(frame: NSRect(origin: .zero, size: panelFrame.size))
+            container.wantsLayer = true
+            let v = StatusPillView(frame: localFrame)
+            v.barIsDark = menuBarIsDark
+            container.addSubview(v)
+            p.contentView = container
+            pillPanel = p
+            pillView = v
         }
         pillView?.barIsDark = menuBarIsDark
-        pillView?.frame = pillFrame(for: button)
-        if !on {
+        pillPanel?.setFrame(panelFrame, display: true)
+        pillView?.frame = localFrame
+        if on {
+            if buttonWindowMoveObserver == nil {
+                buttonWindowMoveObserver = NotificationCenter.default.addObserver(
+                    forName: NSWindow.didMoveNotification,
+                    object: buttonWindow,
+                    queue: .main
+                ) { [weak self] _ in
+                    guard let self, self.pillRequested,
+                          let btn = self.anchorButton, let win = btn.window else { return }
+                    self.positionPillPanel(for: win, button: btn)
+                }
+            }
+        } else {
             pressPollTimer?.invalidate()
             pressPollTimer = nil
+            if let obs = buttonWindowMoveObserver {
+                NotificationCenter.default.removeObserver(obs)
+                buttonWindowMoveObserver = nil
+            }
         }
         updatePillVisibility()
     }
 
+    private func positionPillPanel(for buttonWindow: NSWindow, button: NSStatusBarButton) {
+        let target = pillScreenFrame(for: buttonWindow, button: button)
+        let pad: CGFloat = 2.0
+        let panelOrigin = NSPoint(x: floor(target.minX) - pad, y: floor(target.minY) - pad)
+        let panelFrame = NSRect(
+            x: panelOrigin.x,
+            y: panelOrigin.y,
+            width: ceil(target.maxX - panelOrigin.x) + pad,
+            height: ceil(target.maxY - panelOrigin.y) + pad
+        )
+        pillPanel?.setFrame(panelFrame, display: true)
+        pillView?.frame = NSRect(
+            x: target.minX - panelOrigin.x,
+            y: target.minY - panelOrigin.y,
+            width: target.width,
+            height: target.height
+        )
+    }
+
     private func updatePillVisibility() {
+        guard let buttonWindow = anchorButton?.window, let pillPanel = pillPanel else { return }
         let pressed = (anchorButton?.isHighlighted ?? false)
             || ((anchorButton?.cell as? NSButtonCell)?.isHighlighted ?? false)
             || (NSEvent.pressedMouseButtons & 1) != 0
-        pillView?.isHidden = !(pillRequested && !pressed)
+        if pillRequested && !pressed {
+            pillPanel.level = buttonWindow.level
+            pillPanel.order(.below, relativeTo: buttonWindow.windowNumber)
+            pillView?.needsDisplay = true
+            pillPanel.displayIfNeeded()
+        } else {
+            pillPanel.orderOut(nil)
+        }
         if pillRequested && pressed {
             guard pressPollTimer == nil else { return }
-            let timer = Timer(timeInterval: 0.016, repeats: true) { [weak self] _ in
+            let timer = Timer(timeInterval: 0.008, repeats: true) { [weak self] _ in
                 self?.updatePillVisibility()
             }
             RunLoop.main.add(timer, forMode: .common)
@@ -673,8 +753,20 @@ final class PopoverPanelController: NSObject {
         }
     }
 
-    private func pillFrame(for button: NSStatusBarButton) -> NSRect {
-        button.frame.insetBy(dx: -PopoverTuning.pillOverhangX, dy: -PopoverTuning.pillOverhangY)
+    private func pillScreenFrame(for buttonWindow: NSWindow, button: NSStatusBarButton) -> NSRect {
+        let winFrame = buttonWindow.frame
+        if abs(winFrame.width - 42.0) <= 1.0 {
+            let x = winFrame.minX + PopoverTuning.pillLeftOffsetFromWindow
+            let y = winFrame.maxY - PopoverTuning.pillTopOffsetFromWindowTop - PopoverTuning.pillHeight
+            return NSRect(x: x, y: y, width: PopoverTuning.pillWidth, height: PopoverTuning.pillHeight)
+        }
+        let buttonRect = buttonWindow.convertToScreen(button.convert(button.bounds, to: nil))
+        return NSRect(
+            x: buttonRect.midX - PopoverTuning.pillWidth / 2.0,
+            y: buttonRect.minY - 1.0,
+            width: max(PopoverTuning.pillWidth, buttonRect.width + 4.5),
+            height: PopoverTuning.pillHeight
+        )
     }
 
     private var phaseName: String {
