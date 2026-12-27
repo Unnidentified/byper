@@ -103,7 +103,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
                 guard let self = self else { return }
                 self.monitor.exportSessionLog { path, success in
                     if let path = path, success {
-                        self.monitor.exportMessage = "Saved to Desktop [✓]"
+                        self.monitor.exportMessage = "Saved to Desktop [ok]"
                         NSWorkspace.shared.selectFile(path, inFileViewerRootedAtPath: "")
                     } else {
                         self.monitor.exportMessage = "Export failed"
