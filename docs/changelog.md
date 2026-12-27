@@ -4,6 +4,27 @@ What changed in each release of byper, newest first.
 
 Starting after `v3.2.4`, versions use plain dotted numbers with no `v` prefix (for example `3.2.5`, not `v3.2.5`), and each entry is written in the release description template from [releasing.md](releasing.md): `#### app:` changes first, optional centered visual table in `assets/releases/<version>/` when there are visual changes, then the full `#### repo:` PR and commit list and compare link. `scripts/extract-changelog.py` pulls the matching `## <version>` section directly into the GitHub Release body so the changelog and release notes never drift apart. Historical releases `v3.2.4` and earlier keep their original `v` tags untouched.
 
+## 3.3.0
+
+#### app:
+- Added hostability seams so byper can run standalone or as an isolated module inside a host app: injected `UserDefaults`, login-item management, and quit callbacks into `BatteryMonitor` with idempotent `shutdown()` teardown ([#86](https://github.com/Unnidentified/byper/pull/86))
+- Decoupled App Intents from `AppDelegate` via `ByperIntentsBridge.monitorProvider` ([#87](https://github.com/Unnidentified/byper/pull/87))
+- Extracted `ByperHostController` from `AppDelegate` to manage the status item, popover, hotkey, appearance observer, App Nap activity, one-time font registration, and termination cleanup without mutating app activation policy ([#88](https://github.com/Unnidentified/byper/pull/88))
+- Added `install-cli-only <cli-src>` mode to `byper-installer` (installing only `/usr/local/bin/byper` `root:wheel` `4755` plus `byp` and `chbypass` symlinks without touching `/Applications/byper.app`), plus `CLIEngineBridge.helperInstaller`, `allowInstallPrompts`, and strict SUID-root checking via `isCliSuidRoot` ([#89](https://github.com/Unnidentified/byper/pull/89))
+- Added a per-uid GUI presence lockfile (`/tmp/byp_gui.<uid>.lock` and `/tmp/byp_gui.<uid>.pid`) honored by `byper auto run` and the caffeinate orphan reaper, plus `standaloneAppRunning()` and runtime cleanup in `Casks/byper.rb` ([#90](https://github.com/Unnidentified/byper/pull/90))
+- Replaced checkmark glyphs in CLI and app output with ASCII `[ok]` ([#85](https://github.com/Unnidentified/byper/pull/85))
+
+#### repo:
+* feat: track active host with per-uid gui lockfile by @Unnidentified in [#90](https://github.com/Unnidentified/byper/pull/90)
+* feat: add cli-only installer mode and helper hooks by @Unnidentified in [#89](https://github.com/Unnidentified/byper/pull/89)
+* refactor: extract ByperHostController from AppDelegate by @Unnidentified in [#88](https://github.com/Unnidentified/byper/pull/88)
+* refactor: decouple intents from AppDelegate by @Unnidentified in [#87](https://github.com/Unnidentified/byper/pull/87)
+* refactor: inject UserDefaults and quit hooks into monitor by @Unnidentified in [#86](https://github.com/Unnidentified/byper/pull/86)
+* fix: replace checkmark glyphs with ASCII ok by @Unnidentified in [#85](https://github.com/Unnidentified/byper/pull/85)
+* chore: update 3.2.6 cask checksum by @Unnidentified in [#84](https://github.com/Unnidentified/byper/pull/84)
+
+> Full Changelog: [3.2.6...3.3.0](https://github.com/Unnidentified/byper/compare/3.2.6...3.3.0)
+
 ## 3.2.6
 
 #### app:
