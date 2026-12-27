@@ -177,7 +177,7 @@ tested on.
 | `src/app/AppDelegate.swift` | Status item, popover lifecycle, hotkey, appearance KVO, privileged install |
 | `src/app/BatteryMonitor.swift` | Observable state, polling, automations, presets, logger |
 | `src/app/BatteryDropdownView.swift` | Popover content |
-| `src/app/GlassPopover.swift` | Glass shell, notched outline, sunken card, status pill, panel controller, core tuning |
+| `src/app/GlassPopover.swift` | Glass shell, notched outline, sunken card, popover controller, core tuning |
 | `src/app/PopoverTuning+Outline.swift` | Notch and corner constants |
 | `src/app/PopoverTuning+Depth.swift` | Card depth constants |
 | `src/app/PopoverTuning+TopBar.swift` | Top bar and progress tail constants |
@@ -187,6 +187,7 @@ tested on.
 | `src/app/install_helper.c` | Root helper for the admin dialog install |
 | `pkg/` | Package builder, preinstall, postinstall, uninstaller |
 | `completions/` | Zsh and Bash completions |
+| `scripts/` | Changelog extractor and `#2c2c2c` release cutout tooling |
 | `docs/` | This folder and `docs/ui/` UI walkthrough |
 
 The Makefile lists Swift sources explicitly in `SWIFT_SRC`. A new `.swift` file
@@ -299,7 +300,8 @@ constant there so the value stays in one place. The current values:
 |---|---|
 | `shellWidth` | 244 |
 | `cornerRadius` | 26 (card 15 plus the 11 pt gutter, so the arcs share a centre) |
-| `topRightCornerRadius` | 5, continuous |
+| `topRightCornerRadius` | 1, continuous |
+| `bottomRightCornerRadius` | 15, continuous (matches `cardCornerRadius`) |
 | `notchBaseWidth` | 23 |
 | `notchCaretHeight` | 10.5 |
 | `notchShoulderFillet` | 4 |
@@ -339,10 +341,11 @@ should not be any again.
   both the charge and the track. The idle pill knocks the number out at 0.85.
 
 The drawing handler reads `NSAppearance.currentDrawing()` to decide light or
-dark. `AppDelegate` observes `button.effectiveAppearance`, filters to
-`.vibrantDark` and `.vibrantLight`, and calls `refreshIcon()` when the value
-changes. That is the wallpaper signal. `NSApp.effectiveAppearance` follows the
-system mode, not the menu bar, so it is the wrong signal.
+dark. `AppDelegate` observes `button.window.effectiveAppearance` (falling back
+to `button.effectiveAppearance` if `window` is nil), filters to `.vibrantDark`
+and `.vibrantLight`, and calls `refreshIcon()` when the value changes. That is
+the wallpaper signal. `NSApp.effectiveAppearance` follows the system mode, not
+the menu bar, so it is the wrong signal.
 
 ## What is live, and what is not
 
@@ -388,11 +391,11 @@ automations are driven.
 
 ## Current state
 
-- `main` is past PR #71 (`B0AC` little-endian fix, README SVG divider, updated `docs/ui/` Liquid Glass showcase, underpowered adapter docs) and PR #72 (`3.2.4` cask bump).
-- The latest stable release is `v3.2.4`. Assets: `byper-installer-3.2.4.pkg`, `byper-installer-3.2.4.dmg`, and `SHA256SUMS.txt`. All releases after `v3.2.4` use plain dotted tags with no `v` prefix, lowercase `sha256sums.txt`, monotonic integer `CFBundleVersion`, and release notes extracted from [changelog.md](changelog.md) by `scripts/extract-changelog.py`.
-- `v3.1.0` and the three `v3.1.0-beta.N` releases are pre-releases. A pre-release never becomes Latest, so the stable line moved on to `3.1.1`, `3.2.1`, `3.2.3` (`3.2.2` was withdrawn and skipped), and `3.2.4`. `v3.2.0` was withdrawn to `v3.2.0-beta.1`.
-- `src/app/Info.plist` (`CFBundleShortVersionString`) and the `BYPER_VERSION` default in `pkg/build_pkg.sh` are both `3.2.4`. Bump them together; starting with the next release after `v3.2.4`, increment `CFBundleVersion` as a plain integer. The CLI reads `CFBundleShortVersionString` at build time.
-- `Casks/byper.rb` is `3.2.4` and carries the `byper-installer-3.2.4.pkg` sha256, `ce34661a0922ef65ca51efe3a5564e6067859f5cc3bf8f0fdffa8eb63d9c639e`. It tracks stable releases and switches to plain dotted download tags (no `v` prefix) for `3.2.5` and newer.
+- `main` is past `3.2.6` (PR #78 native `NSPopover`, aligned corners, locked synchronous resize, and second-click freeze fix), cask bump PR #79, and release-note style PR #81.
+- The latest stable release is `3.2.6`. Assets: `byper-installer-3.2.6.pkg`, `byper-installer-3.2.6.dmg`, and lowercase `sha256sums.txt`. Releases starting at `3.2.5` use plain dotted tags with no `v` prefix, lowercase `sha256sums.txt`, monotonic integer `CFBundleVersion`, and release notes extracted from [changelog.md](changelog.md) by `scripts/extract-changelog.py`. Historical releases through `v3.2.4` retain their `v`-prefixed tags.
+- `v3.1.0` and the three `v3.1.0-beta.N` releases are pre-releases. A pre-release never becomes Latest, so the stable line moved on to `3.1.1`, `3.2.1`, `3.2.3` (`3.2.2` was withdrawn and skipped), `v3.2.4`, `3.2.5`, and `3.2.6`. `v3.2.0` was withdrawn to `v3.2.0-beta.1`.
+- `src/app/Info.plist` (`CFBundleShortVersionString`) and the `BYPER_VERSION` default in `pkg/build_pkg.sh` are both `3.2.6`, and `CFBundleVersion` is `25`. Bump them together when cutting a release; the CLI reads `CFBundleShortVersionString` at build time.
+- `Casks/byper.rb` is `3.2.6` and carries the `byper-installer-3.2.6.pkg` sha256, `ce83c5a5491bf39aa896ba847697fbe1cf3f12dd5a297b99bbcc25dbf6a67ec5`. It tracks stable releases using plain dotted download tags (no `v` prefix for `3.2.5` and newer).
 - CI is `.github/workflows/ci.yml`: `changes` (diff filter), `checks` (PR title, shell syntax and shellcheck, plist, cask, version sources, Makefile sources, CLI help, JSON fields, changelog extractor syntax, dashes, emoji, no installer artifacts, no `VANILLA`, workflow YAML, docs links and anchors), `compile` (`make all`, artifact checks, CLI smoke test), and `security` (Clang static analyzer, ASan/UBSan).
 - Build is `.github/workflows/build.yml`, manual, with `version`, `release`, and `prerelease` inputs. It verifies the package and lowercase `sha256sums.txt` and extracts release notes from [changelog.md](changelog.md). It is not triggered by pushes.
 
@@ -406,16 +409,17 @@ some are API notes, and none of them are urgent.
   `|` cannot corrupt the XML, and a missing `<title>` tag fails loudly). Do not
   edit the title by hand.
 - The status item button's `effectiveAppearance` fires a storm of `Aqua`,
-  `DarkAqua` and `Vibrant*` values on click. The KVO filters to the vibrant pair
-  and guards against repeats, so it does not re-render on click. Do not widen
-  that filter.
+  `DarkAqua` and `Vibrant*` values on click. `AppDelegate` observes
+  `button.window.effectiveAppearance` instead, filters to the vibrant pair, and
+  guards against repeats so it does not re-render on click. Do not widen that
+  filter.
 - The stock menu bar battery can lag the app by one level in screenshots. Check
   the stock digits before comparing anything.
 - `NSAppearance.current` is deprecated. Use `NSAppearance.currentDrawing()`.
   There are no uses of the deprecated form today.
 - `NSWorkspace.desktopImageDidChangeNotification` does not exist in this SDK.
-  The wallpaper signal is the button's `effectiveAppearance`. There are no uses
-  of the notification today.
+  The wallpaper signal is the status item window's `effectiveAppearance` (with
+  the button as fallback). There are no uses of the notification today.
 - `pmset` exits 0 when it refuses for lack of root. `pmset -a disablesleep 1`
   prints `'pmset' must be run as root...` and returns 0, while an unknown
   setting returns 1. Never branch on the exit code: read `SleepDisabled` back
@@ -445,4 +449,5 @@ some are API notes, and none of them are urgent.
 - [install.md](install.md): install, uninstall, the SUID bit.
 - [limitations.md](limitations.md): what byper cannot do, and why.
 - [troubleshooting.md](troubleshooting.md): symptom to fix.
-- [releasing.md](releasing.md): versioning, branches, cutting a release.
+- [releasing.md](releasing.md): versioning, branches, cutting a release, and
+  the `#2c2c2c` showcase cutout workflow.

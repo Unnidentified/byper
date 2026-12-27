@@ -15,9 +15,9 @@ Starting after `v3.2.4`, versions use plain dotted numbers with no `v` prefix (f
 
 </br>
 
-| Dark menu bar | Light menu bar |
+| Before (`3.2.5`) | After (`3.2.6`) |
 | :---: | :---: |
-| <img src="https://raw.githubusercontent.com/Unnidentified/byper/main/assets/releases/3.2.6/popover-dark.png" width="320" alt="byper popover open on a dark wallpaper" /> | <img src="https://raw.githubusercontent.com/Unnidentified/byper/main/assets/releases/3.2.6/popover-light.png" width="320" alt="byper popover open on a light wallpaper" /> |
+| <img src="https://raw.githubusercontent.com/Unnidentified/byper/main/assets/releases/3.2.6/popover-before.png" width="320" alt="Background-free cutout of the byper 3.2.5 popover with the old narrower pill, 5 pt top-right corner, 26 pt bottom-right corner, and smaller power icon" /> | <img src="https://raw.githubusercontent.com/Unnidentified/byper/main/assets/releases/3.2.6/popover-after.png" width="320" alt="Background-free cutout of the byper 3.2.6 popover with the native selection pill, 1 pt top-right corner, 15 pt bottom-right corner, and bold height-matched power icon" /> |
 
 #### repo:
 * fix: use native popover, align corners, and lock resize by @Unnidentified in [#78](https://github.com/Unnidentified/byper/pull/78)

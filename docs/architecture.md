@@ -196,7 +196,10 @@ rectangular mask, which paints a hard square behind the rounded corners.
 `PopoverController` disables `NSHostingController.sizingOptions` so AppKit
 never asynchronously resizes the popover with unrounded sizes, and drives all
 resizes and top-edge pinning synchronously from `PopoverSizeKey` inside a
-zero-duration `CATransaction` / `NSAnimationContext`.
+zero-duration `CATransaction` / `NSAnimationContext`. It also adds transparent
+gutters (`popoverGutterX = 18`, `popoverGutterTop = 6`) so macOS 26's
+`_NSPopoverWindow` corner clip never shaves the minimal `1` pt outer top-right
+corner.
 
 Every tunable lives in `PopoverTuning` in `GlassPopover.swift`, with the
 per-region constants split into `PopoverTuning+Outline.swift`,
@@ -211,8 +214,9 @@ SF Pro Semibold digits, and a charging bolt when charging. The idle pill knocks
 the level out at 0.85; the coloured pills draw the content in dark ink across
 both the charge and the track.
 The drawing handler reads `NSAppearance.currentDrawing()` to decide whether the
-menu bar is light or dark. The status item button's `effectiveAppearance` drives
-the refresh when the wallpaper changes.
+menu bar is light or dark. The status item window's `effectiveAppearance` drives
+the refresh when the wallpaper changes (falling back to the button if the window
+is unavailable).
 
 ## Build and package
 
@@ -245,8 +249,8 @@ side effects without guessing how integration will work.
 ### Release and artifact pinning
 
 - Version source of truth is `src/app/Info.plist`: `CFBundleShortVersionString`
-  holds the dotted release version (currently `3.2.5`) and `CFBundleVersion`
-  holds a monotonic plain integer (currently `24`) that increments on every
+  holds the dotted release version (currently `3.2.6`) and `CFBundleVersion`
+  holds a monotonic plain integer (currently `25`) that increments on every
   release.
 - Release tags starting at `3.2.5` use plain dotted versions with no `v`
   prefix; historical releases through `v3.2.4` keep their existing `v` tags.
@@ -282,6 +286,8 @@ Read-only inventory of the existing files by responsibility:
   `src/app/PopoverTuning+Depth.swift`, `src/app/PopoverTuning+TopBar.swift`,
   `src/app/BatteryDropdownView.swift`, `src/app/BatteryPillIcon.swift`, and
   `src/app/ByperIntents.swift`.
+- Release tooling: `scripts/extract-changelog.py`,
+  `scripts/make_release_cutout.py`, and `scripts/render_shell_mask.swift`.
 
 ### Shared contracts and side effects
 

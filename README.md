@@ -173,6 +173,8 @@ src/app/                the SwiftUI menu bar application and helper
 pkg/                    package builder scripts (preinstall keeps settings;
                         uninstall-postinstall is a complete uninstaller)
 completions/            Zsh and Bash shell completion
+scripts/                changelog extractor and release showcase cutout tooling
+assets/releases/        lowercase release showcase screenshots
 docs/                   architecture, install, troubleshooting, limitations, releasing, handoff
 docs/images/            menu bar icon showcase
 docs/ui/                UI screenshots and feature walkthrough
