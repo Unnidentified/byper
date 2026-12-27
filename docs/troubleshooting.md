@@ -127,9 +127,9 @@ uses `.default` and stalls while a menu tracks the cursor.
 The window shadow. AppKit derives it from the window's alpha channel, and a
 partly transparent glass shell makes it fall back to a rectangular mask, which
 paints a square behind the rounded corners. `invalidateShadow()` does not fix
-it. `PopoverPanel` sets `hasShadow = false` for this reason. If the rectangle
-comes back, something re-enabled the shadow or added a background to the hosting
-view.
+it. `PopoverController.applyChromeAndAlignment` sets `popWindow.hasShadow = false`
+for this reason. If the rectangle comes back, something re-enabled the shadow
+or added a background to the hosting view.
 
 ## The glass looks like flat grey plastic
 
@@ -140,9 +140,10 @@ Appearance, Liquid Glass, in both Clear and Tinted.
 
 ## The menu bar icon does not follow the wallpaper
 
-The signal is the status item button's `effectiveAppearance`, filtered to
-`.vibrantDark` and `.vibrantLight`. `NSApp.effectiveAppearance` follows the
-system light and dark mode, not the menu bar, so it is the wrong signal.
+The signal is the status item window's `effectiveAppearance` (falling back to
+the button), filtered to `.vibrantDark` and `.vibrantLight`.
+`NSApp.effectiveAppearance` follows the system light and dark mode, not the menu
+bar, so it is the wrong signal.
 `NSWorkspace.desktopImageDidChangeNotification` does not exist in this SDK.
 
 ## Diagnostics
