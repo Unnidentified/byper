@@ -183,7 +183,7 @@ and transient dismissal, while `NSPopoverFrame`'s sibling `NSGlassView`
 backdrop is hidden so only the custom shell draws. The notch is spliced into
 the same path as the body, so the two read as one piece. The inner card is
 opaque and sits on the glass as a sunken panel using `CardRoundedRect` (sharp
-`0` top-right corner matched to the outer shell, `15` on the other three
+`1` top-right corner matched to the outer shell, `15` on the other three
 corners; the outer shell matches `15` on bottom-right and keeps `26` on the
 left). Reduce Transparency, or an older system, falls back to the dark solid
 shell.

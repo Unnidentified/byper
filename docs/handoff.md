@@ -284,7 +284,7 @@ fall back to a rectangular mask, which paints a hard square behind the rounded
 corners. `invalidateShadow()` does not fix it. The glass supplies its own depth.
 
 The inner card is opaque and sits on the glass as a sunken panel (`CardRoundedRect`
-with sharp `0` top-right corner matched to the shell and `15` on the other three
+with minimal `1` top-right corner matched to the shell and `15` on the other three
 corners; outer shell uses `15` on bottom-right and `26` on the left): a dark rim
 above, a light rim below, and an inner shadow clipped to the card. It is not
 part of the glass and must not be given a `.glassEffect`.
