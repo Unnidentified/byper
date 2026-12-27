@@ -2,7 +2,7 @@
 
 What changed in each release of byper, newest first.
 
-Starting after `v3.2.4`, versions use plain dotted numbers with no `v` prefix (for example `3.2.5`, not `v3.2.5`), and each entry is written in the release description template from [releasing.md](releasing.md): `#### app:` changes first, optional centered visual table in `assets/releases/<version>/` when there are visual changes, then `#### repo:` (the `#### app:` bullets duplicated above the full PR and commit list) and the compare link. `scripts/extract-changelog.py` pulls the matching `## <version>` section directly into the GitHub Release body so the changelog and release notes never drift apart. Historical releases `v3.2.4` and earlier keep their original `v` tags untouched.
+Starting after `v3.2.4`, versions use plain dotted numbers with no `v` prefix (for example `3.2.5`, not `v3.2.5`), and each entry is written in the release description template from [releasing.md](releasing.md): `#### app:` changes first, optional centered visual table in `assets/releases/<version>/` when there are visual changes, then the full `#### repo:` PR and commit list and compare link. `scripts/extract-changelog.py` pulls the matching `## <version>` section directly into the GitHub Release body so the changelog and release notes never drift apart. Historical releases `v3.2.4` and earlier keep their original `v` tags untouched.
 
 ## 3.2.6
 
@@ -20,15 +20,12 @@ Starting after `v3.2.4`, versions use plain dotted numbers with no `v` prefix (f
 | <img src="https://raw.githubusercontent.com/Unnidentified/byper/main/assets/releases/3.2.6/popover-dark.png" width="320" alt="byper popover open on a dark wallpaper" /> | <img src="https://raw.githubusercontent.com/Unnidentified/byper/main/assets/releases/3.2.6/popover-light.png" width="320" alt="byper popover open on a light wallpaper" /> |
 
 #### repo:
-- Switched the popover host to a native `.transient` `NSPopover` so the menu bar selection pill matches macOS across light and dark wallpapers, while hiding `NSPopoverFrame`'s stock chrome to keep the custom Liquid Glass shell ([#78](https://github.com/Unnidentified/byper/pull/78))
-- Gave both the outer shell and inner card a minimal `1` pt rounded top-right corner, matched the outer bottom-right corner radius to the inner card (`15`), and centered a bold height-matched power button in the top-right corner `14pt` clear of the percentage ([#78](https://github.com/Unnidentified/byper/pull/78))
-- Fixed popover vertical bounce when expanding and collapsing sections by disabling `NSHostingController` auto-sizing, removing staggered `refit()` timers, and driving resize and top-edge pinning synchronously from `PopoverSizeKey` ([#78](https://github.com/Unnidentified/byper/pull/78))
-- Fixed clicks on the bottom third of the status-item pill (`y=22..32`) and same-click `.transient` close-then-reopen flicker on the menu bar icon ([#78](https://github.com/Unnidentified/byper/pull/78))
-- Fixed the thermal graph freezing for a split second before closing on a second click of the menu bar battery icon ([#78](https://github.com/Unnidentified/byper/pull/78))
-
 * fix: use native popover, align corners, and lock resize by @Unnidentified in [#78](https://github.com/Unnidentified/byper/pull/78)
 * Restore license heading in README by @Unnidentified in [c87b1ee](https://github.com/Unnidentified/byper/commit/c87b1ee)
 * Update some content layouts in the README by @Unnidentified in [40428d8](https://github.com/Unnidentified/byper/commit/40428d8)
+* docs: restyle historical release entries by @Unnidentified in [#77](https://github.com/Unnidentified/byper/pull/77)
+* docs: remove visuals from 3.2.5 release notes by @Unnidentified in [#76](https://github.com/Unnidentified/byper/pull/76)
+* chore: bump the cask to 3.2.5 by @Unnidentified in [#75](https://github.com/Unnidentified/byper/pull/75)
 
 > Full Changelog: [3.2.5...3.2.6](https://github.com/Unnidentified/byper/compare/3.2.5...3.2.6)
 
@@ -42,12 +39,6 @@ Starting after `v3.2.4`, versions use plain dotted numbers with no `v` prefix (f
 - Synced zsh and bash completions, hardened `byper-installer`, `pkg/` scripts, `install.sh`, and `uninstall.sh`, added SMC type/size checks, sanitized `execve` environments, and added `O_CLOEXEC`/`O_EXCL`/`fchown` protections ([#73](https://github.com/Unnidentified/byper/pull/73))
 
 #### repo:
-- Routed `-h` to help instead of engaging bypass, added `byper json power`, escaped JSON strings, rejected invalid `byper caffeinate app` bundle IDs, added `lpm` usage text with readback polling, and kept the terminal dashboard clean on `SIGHUP` ([#73](https://github.com/Unnidentified/byper/pull/73))
-- Fixed `byper off` hanging for 85s and failing at 100% charged (`ncr: 0x00400001`), and labeled `0x00400001` as `Battery Fully Charged` instead of `Thermal Throttle (Too Hot)` ([#73](https://github.com/Unnidentified/byper/pull/73))
-- Fixed master-slider mid-apply cancel/restore dropping bypass, reconciled charging state from SMC-backed telemetry while IORegistry lags after `byper off`, removed the unsafe `unlink` on `/tmp/byp_lldb.lock`, and fixed `AppDelegate` temporary pointer UB, `willSleepNotification` registration, non-blocking CLI pipe reads, and `exportSessionLog` threading ([#73](https://github.com/Unnidentified/byper/pull/73))
-- Stacked the Settings `Logger` row above a full-width `Export CSV` button with `Live session CSV` subtitle so labels never wrap or clip ([#73](https://github.com/Unnidentified/byper/pull/73))
-- Synced zsh and bash completions, hardened `byper-installer`, `pkg/` scripts, `install.sh`, and `uninstall.sh`, added SMC type/size checks, sanitized `execve` environments, and added `O_CLOEXEC`/`O_EXCL`/`fchown` protections ([#73](https://github.com/Unnidentified/byper/pull/73))
-
 * chore: prepare 3.2.5 release by @Unnidentified in [#74](https://github.com/Unnidentified/byper/pull/74)
 * fix: harden engine, fix ui races, and align repo by @Unnidentified in [#73](https://github.com/Unnidentified/byper/pull/73)
 * chore: bump the cask to 3.2.4 by @Unnidentified in [#72](https://github.com/Unnidentified/byper/pull/72)
@@ -61,9 +52,6 @@ Starting after `v3.2.4`, versions use plain dotted numbers with no `v` prefix (f
 - Documented how charge bypass behaves when an underpowered USB-PD charger cannot cover peak system load ([#71](https://github.com/Unnidentified/byper/pull/71))
 
 #### repo:
-- Fixed AppleSMC `B0AC` signed 16-bit byte order (little-endian instead of big-endian), resolving wildly inflated battery wattage readings (such as `362.9W` on battery) and wrong charging-state detection whenever current is non-zero ([#71](https://github.com/Unnidentified/byper/pull/71))
-- Documented how charge bypass behaves when an underpowered USB-PD charger cannot cover peak system load ([#71](https://github.com/Unnidentified/byper/pull/71))
-
 * fix: decode B0AC little-endian and resolve open issues by @Unnidentified in [#71](https://github.com/Unnidentified/byper/pull/71)
 * delete comments from codebox in README by @Unnidentified in [6d42d15](https://github.com/Unnidentified/byper/commit/6d42d15)
 * Update README to improve phrasing of an explanation by @Unnidentified in [0f479d0](https://github.com/Unnidentified/byper/commit/0f479d0)
@@ -83,10 +71,6 @@ Starting after `v3.2.4`, versions use plain dotted numbers with no `v` prefix (f
 - Replaced withdrawn release `3.2.2`
 
 #### repo:
-- Matched the menu bar battery pill proportions (25.5 by 12 pt, continuous squircle corners), semibold digits, and charging bolt to the system battery icon, and raised dark-bar track brightness in coloured states for legibility ([#63](https://github.com/Unnidentified/byper/pull/63))
-- Hardened SUID privilege boundaries and installer safety ([#57](https://github.com/Unnidentified/byper/pull/57))
-- Replaced withdrawn release `3.2.2`
-
 * chore: bump the version to 3.2.3 by @Unnidentified in [460bf5f](https://github.com/Unnidentified/byper/commit/460bf5f)
 * docs: update menu bar icon showcase by @Unnidentified in [#64](https://github.com/Unnidentified/byper/pull/64)
 * fix: match menu bar pill proportions, weight, and charging bolt by @Unnidentified in [#63](https://github.com/Unnidentified/byper/pull/63)
@@ -110,9 +94,6 @@ Starting after `v3.2.4`, versions use plain dotted numbers with no `v` prefix (f
 - Resolved the console user's settings domain in privileged paths instead of root's empty domain ([#52](https://github.com/Unnidentified/byper/pull/52))
 
 #### repo:
-- Cleared the lid sleep switch on both the Homebrew uninstall and pkg Uninstall paths so removing byper restores sleep on lid close ([#52](https://github.com/Unnidentified/byper/pull/52))
-- Resolved the console user's settings domain in privileged paths instead of root's empty domain ([#52](https://github.com/Unnidentified/byper/pull/52))
-
 * chore: bump the cask to 3.2.1 by @Unnidentified in [#54](https://github.com/Unnidentified/byper/pull/54)
 * chore: bump the version to 3.2.1 by @Unnidentified in [#53](https://github.com/Unnidentified/byper/pull/53)
 * fix: clear the lid sleep flag on both uninstall paths by @Unnidentified in [#52](https://github.com/Unnidentified/byper/pull/52)
@@ -129,12 +110,6 @@ Starting after `v3.2.4`, versions use plain dotted numbers with no `v` prefix (f
 - Pre-release renamed from `v3.2.0` to `v3.2.0-beta.1` on the same day
 
 #### repo:
-- Kept the machine and built-in display awake with the lid shut when `On lid close` is armed ([#46](https://github.com/Unnidentified/byper/pull/46))
-- Reaped the caffeinate child on stop, quit, and launch so killed runs never leak sleep assertions ([#49](https://github.com/Unnidentified/byper/pull/49))
-- Removed the leftover package receipt and four `/tmp` runtime files on uninstall ([#48](https://github.com/Unnidentified/byper/pull/48))
-- Renamed two popover chip abbreviations and matched every chip to the checkbox brown ([#45](https://github.com/Unnidentified/byper/pull/45))
-- Pre-release renamed from `v3.2.0` to `v3.2.0-beta.1` on the same day
-
 * chore: bump the cask to 3.2.0 by @Unnidentified in [#51](https://github.com/Unnidentified/byper/pull/51)
 * chore: bump the version to 3.2.0 by @Unnidentified in [#50](https://github.com/Unnidentified/byper/pull/50)
 * fix: reap the caffeinate child on stop, quit and launch by @Unnidentified in [#49](https://github.com/Unnidentified/byper/pull/49)
@@ -153,9 +128,6 @@ Starting after `v3.2.4`, versions use plain dotted numbers with no `v` prefix (f
 - Supersedes `v3.1.0-beta.1`, `v3.1.0-beta.2`, `v3.1.0-beta.3`, and withdrawn `v3.1.0`
 
 #### repo:
-- Stable release carrying the combinable caffeinate conditions, row summary chips, powersave per-app picker, terminal monitor redraw fix, and bundle-derived version string from the `3.1.0` beta cycle ([#42](https://github.com/Unnidentified/byper/pull/42))
-- Supersedes `v3.1.0-beta.1`, `v3.1.0-beta.2`, `v3.1.0-beta.3`, and withdrawn `v3.1.0`
-
 * chore: bump the cask to 3.1.1 by @Unnidentified in [#43](https://github.com/Unnidentified/byper/pull/43)
 * chore: bump the version to 3.1.1 by @Unnidentified in [#42](https://github.com/Unnidentified/byper/pull/42)
 * docs: move the release comparison images into docs/images by @Unnidentified in [#41](https://github.com/Unnidentified/byper/pull/41)
@@ -169,9 +141,6 @@ Starting after `v3.2.4`, versions use plain dotted numbers with no `v` prefix (f
 - Added abbreviated row summaries, soft brown square checkmarks, dimmed unchecked labels, powersave per-app submenu, and fixed per-app Low Power Mode release when switching to a windowless app ([#38](https://github.com/Unnidentified/byper/pull/38), [#40](https://github.com/Unnidentified/byper/pull/40))
 
 #### repo:
-- Combined caffeinate conditions independently so bypass, lid close, charger, and per-app can all be armed at once ([#37](https://github.com/Unnidentified/byper/pull/37))
-- Added abbreviated row summaries, soft brown square checkmarks, dimmed unchecked labels, powersave per-app submenu, and fixed per-app Low Power Mode release when switching to a windowless app ([#38](https://github.com/Unnidentified/byper/pull/38), [#40](https://github.com/Unnidentified/byper/pull/40))
-
 * fix: abbreviate the popover row summaries and align the checkboxes by @Unnidentified in [#40](https://github.com/Unnidentified/byper/pull/40)
 * chore: bump the cask to 3.1.0 by @Unnidentified in [#39](https://github.com/Unnidentified/byper/pull/39)
 * fix: tighten the popover rows and soften the checkmarks by @Unnidentified in [#38](https://github.com/Unnidentified/byper/pull/38)
@@ -188,8 +157,6 @@ Starting after `v3.2.4`, versions use plain dotted numbers with no `v` prefix (f
 - Redrew each terminal monitor row in place so layout changes and short windows never leave stale frames or separator rules behind, and removed the noisy time-remaining estimate ([#35](https://github.com/Unnidentified/byper/pull/35))
 
 #### repo:
-- Redrew each terminal monitor row in place so layout changes and short windows never leave stale frames or separator rules behind, and removed the noisy time-remaining estimate ([#35](https://github.com/Unnidentified/byper/pull/35))
-
 * fix: redraw the monitor frame in place by @Unnidentified in [#35](https://github.com/Unnidentified/byper/pull/35)
 
 > Full Changelog: [v3.1.0-beta.1...v3.1.0-beta.2](https://github.com/Unnidentified/byper/compare/v3.1.0-beta.1...v3.1.0-beta.2)
@@ -202,10 +169,6 @@ Starting after `v3.2.4`, versions use plain dotted numbers with no `v` prefix (f
 - Withdrawn to a pre-release and superseded by `v3.1.1`
 
 #### repo:
-- Combined caffeinate conditions independently so bypass, lid close, charger, and per-app can all be armed at once ([#37](https://github.com/Unnidentified/byper/pull/37))
-- Tightened popover rows and softened checkmarks ([#38](https://github.com/Unnidentified/byper/pull/38))
-- Withdrawn to a pre-release and superseded by `v3.1.1`
-
 * chore: bump the cask to 3.1.0 by @Unnidentified in [#39](https://github.com/Unnidentified/byper/pull/39)
 * fix: tighten the popover rows and soften the checkmarks by @Unnidentified in [#38](https://github.com/Unnidentified/byper/pull/38)
 * feat: add combinable caffeinate conditions by @Unnidentified in [#37](https://github.com/Unnidentified/byper/pull/37)
@@ -224,11 +187,6 @@ Starting after `v3.2.4`, versions use plain dotted numbers with no `v` prefix (f
 - Added the Homebrew cask ([#27](https://github.com/Unnidentified/byper/pull/27), [#28](https://github.com/Unnidentified/byper/pull/28)) and derived the CLI version from `Info.plist` ([#33](https://github.com/Unnidentified/byper/pull/33))
 
 #### repo:
-- Redesigned the terminal monitor layout with a clock, spinner, plain status sentence, battery bar, and power-flow rows ([#29](https://github.com/Unnidentified/byper/pull/29))
-- Added caffeinate, session logger, and automation commands to the CLI ([#31](https://github.com/Unnidentified/byper/pull/31), [#32](https://github.com/Unnidentified/byper/pull/32))
-- Shrank the popover to fit when the Byper row collapses ([#30](https://github.com/Unnidentified/byper/pull/30))
-- Added the Homebrew cask ([#27](https://github.com/Unnidentified/byper/pull/27), [#28](https://github.com/Unnidentified/byper/pull/28)) and derived the CLI version from `Info.plist` ([#33](https://github.com/Unnidentified/byper/pull/33))
-
 * chore: bump the version to 3.1.0 by @Unnidentified in [#34](https://github.com/Unnidentified/byper/pull/34)
 * fix: derive the cli version from the app bundle by @Unnidentified in [#33](https://github.com/Unnidentified/byper/pull/33)
 * feat: port the app features to the cli by @Unnidentified in [#32](https://github.com/Unnidentified/byper/pull/32)
@@ -264,9 +222,6 @@ Starting after `v3.2.4`, versions use plain dotted numbers with no `v` prefix (f
 - Derived install paths at runtime and cleaned up the install and uninstall scripts ([#18](https://github.com/Unnidentified/byper/pull/18))
 
 #### repo:
-- Matched the menu bar battery corner radius (8.15 px), D-shaped nub, idle fill opacity, digit contrast, and dark-bar alphas to the system battery icon ([#18](https://github.com/Unnidentified/byper/pull/18), [#19](https://github.com/Unnidentified/byper/pull/19))
-- Derived install paths at runtime and cleaned up the install and uninstall scripts ([#18](https://github.com/Unnidentified/byper/pull/18))
-
 * chore: bump the version to 3.0.1 by @Unnidentified in [2df5732](https://github.com/Unnidentified/byper/commit/2df5732)
 * docs: add the icon comparison to the readme by @Unnidentified in [ce91a8a](https://github.com/Unnidentified/byper/commit/ce91a8a)
 * fix: match the menu bar battery to the system icon by @Unnidentified in [0bcb49f](https://github.com/Unnidentified/byper/commit/0bcb49f)
@@ -292,9 +247,6 @@ Starting after `v3.2.4`, versions use plain dotted numbers with no `v` prefix (f
 - Refined the notch radius, square top-right corner, sunken inner panel, top-bar inset, wider master slider, and fade-out close animation ([#13](https://github.com/Unnidentified/byper/pull/13))
 
 #### repo:
-- Restyled the popover as a continuous Liquid Glass borderless panel on macOS 26+ with a solid dark fallback for Reduce Transparency and older macOS ([#12](https://github.com/Unnidentified/byper/pull/12))
-- Refined the notch radius, square top-right corner, sunken inner panel, top-bar inset, wider master slider, and fade-out close animation ([#13](https://github.com/Unnidentified/byper/pull/13))
-
 * feat: polish the popover shell and cut 3.0.0 by @Unnidentified in [#13](https://github.com/Unnidentified/byper/pull/13)
 * feat: restyle the popover as a Liquid Glass panel by @Unnidentified in [#12](https://github.com/Unnidentified/byper/pull/12)
 * refine README for better clarity by @Unnidentified in [102cf8d](https://github.com/Unnidentified/byper/commit/102cf8d)
@@ -318,8 +270,6 @@ Starting after `v3.2.4`, versions use plain dotted numbers with no `v` prefix (f
 - Preview of the Liquid Glass borderless popover with a continuous shell and notch, sunken opaque inner card, and Reduce Transparency solid fallback (originally published as `v2.5.0-test`)
 
 #### repo:
-- Preview of the Liquid Glass borderless popover with a continuous shell and notch, sunken opaque inner card, and Reduce Transparency solid fallback (originally published as `v2.5.0-test`)
-
 * feat: restyle the popover as a Liquid Glass panel by @Unnidentified in [3e2cb68](https://github.com/Unnidentified/byper/commit/3e2cb68)
 * docs: point the handoff at the PR #10 merge by @Unnidentified in [23e836b](https://github.com/Unnidentified/byper/commit/23e836b)
 * docs: update the icon notes for the stock colours and smaller digits by @Unnidentified in [fd1d3df](https://github.com/Unnidentified/byper/commit/fd1d3df)
@@ -342,9 +292,6 @@ Starting after `v3.2.4`, versions use plain dotted numbers with no `v` prefix (f
 - Tagged releases on the exact built commit ([3b32da7](https://github.com/Unnidentified/byper/commit/3b32da7))
 
 #### repo:
-- Kept menu bar battery pill digits legible on light menu bars and tinted digits with the active mode colour ([c6d8532](https://github.com/Unnidentified/byper/commit/c6d8532), [54249d6](https://github.com/Unnidentified/byper/commit/54249d6))
-- Tagged releases on the exact built commit ([3b32da7](https://github.com/Unnidentified/byper/commit/3b32da7))
-
 * fix: tint the battery pill digits with the active mode colour by @Unnidentified in [54249d6](https://github.com/Unnidentified/byper/commit/54249d6)
 * fix: keep the battery pill digits legible on a light menu bar by @Unnidentified in [c6d8532](https://github.com/Unnidentified/byper/commit/c6d8532)
 * fix: tag releases on the commit that was built by @Unnidentified in [3b32da7](https://github.com/Unnidentified/byper/commit/3b32da7)
@@ -359,10 +306,6 @@ Starting after `v3.2.4`, versions use plain dotted numbers with no `v` prefix (f
 - Stripped legacy `VANILLA` build guards and added GitHub Actions CI and manual builds ([#3](https://github.com/Unnidentified/byper/pull/3), [#4](https://github.com/Unnidentified/byper/pull/4), [#5](https://github.com/Unnidentified/byper/pull/5))
 
 #### repo:
-- Replaced PNG battery icon sets with a native 12 pt code-drawn pill featuring proportional digits, D-shaped nub, whole-unit fill steps, and menu bar inversion ([5d8066d](https://github.com/Unnidentified/byper/commit/5d8066d))
-- Fixed status item highlight blinking when opening the popover ([9c2f579](https://github.com/Unnidentified/byper/commit/9c2f579))
-- Stripped legacy `VANILLA` build guards and added GitHub Actions CI and manual builds ([#3](https://github.com/Unnidentified/byper/pull/3), [#4](https://github.com/Unnidentified/byper/pull/4), [#5](https://github.com/Unnidentified/byper/pull/5))
-
 * chore: bump the default package version to 2.4.0 by @Unnidentified in [8c29cfa](https://github.com/Unnidentified/byper/commit/8c29cfa)
 * fix: keep the compile check running on large diffs by @Unnidentified in [f9cccab](https://github.com/Unnidentified/byper/commit/f9cccab)
 * fix: stop the menu bar highlight blinking on click by @Unnidentified in [9c2f579](https://github.com/Unnidentified/byper/commit/9c2f579)
@@ -390,8 +333,6 @@ Starting after `v3.2.4`, versions use plain dotted numbers with no `v` prefix (f
 - Fixed unplug-while-bypassing desync: unplugging cancels any in-flight apply, steady-state reconcile walks back to real charger state, and failed engages never leave the bypass icon latched ([fc86fb1](https://github.com/Unnidentified/byper/commit/fc86fb1))
 
 #### repo:
-- Fixed unplug-while-bypassing desync: unplugging cancels any in-flight apply, steady-state reconcile walks back to real charger state, and failed engages never leave the bypass icon latched ([fc86fb1](https://github.com/Unnidentified/byper/commit/fc86fb1))
-
 * v2.3.1: fix unplug-while-bypassing desync (UI latched, hardware never engaged) by @Unnidentified in [fc86fb1](https://github.com/Unnidentified/byper/commit/fc86fb1)
 
 > Full Changelog: [v2.3.0...v2.3.1](https://github.com/Unnidentified/byper/compare/v2.3.0...v2.3.1)
@@ -402,8 +343,6 @@ Starting after `v3.2.4`, versions use plain dotted numbers with no `v` prefix (f
 - Made the bypass toggle interruptible during transitions, discarded stale apply completions, cleaned up the lldb lock, and reconciled from hardware truth after an interrupt ([f7ac00f](https://github.com/Unnidentified/byper/commit/f7ac00f))
 
 #### repo:
-- Made the bypass toggle interruptible during transitions, discarded stale apply completions, cleaned up the lldb lock, and reconciled from hardware truth after an interrupt ([f7ac00f](https://github.com/Unnidentified/byper/commit/f7ac00f))
-
 * v2.3.0: interruptible bypass toggle with hardware-truth reconcile; Gatekeeper xattr docs by @Unnidentified in [f7ac00f](https://github.com/Unnidentified/byper/commit/f7ac00f)
 * docs: remove CUSTOM-FILE-ICONS.md and prune from documentation index by @Unnidentified in [dfda65a](https://github.com/Unnidentified/byper/commit/dfda65a)
 * chore: remove preview index.html from battery_icons_combined by @Unnidentified in [76af09a](https://github.com/Unnidentified/byper/commit/76af09a)
@@ -424,8 +363,6 @@ Starting after `v3.2.4`, versions use plain dotted numbers with no `v` prefix (f
 - Skipped AC bypass resets when unplugged so install, update, and uninstall no longer hang for 45 seconds on battery ([a52ab99](https://github.com/Unnidentified/byper/commit/a52ab99))
 
 #### repo:
-- Skipped AC bypass resets when unplugged so install, update, and uninstall no longer hang for 45 seconds on battery ([a52ab99](https://github.com/Unnidentified/byper/commit/a52ab99))
-
 * Release 2.2.9: Fix installer and hardware reset hang on battery power by @Unnidentified in [a52ab99](https://github.com/Unnidentified/byper/commit/a52ab99)
 * docs: generalize installer package naming to versioned format by @Unnidentified in [97aabb3](https://github.com/Unnidentified/byper/commit/97aabb3)
 
@@ -437,8 +374,6 @@ Starting after `v3.2.4`, versions use plain dotted numbers with no `v` prefix (f
 - Synced bypass reconnect state, tightened the verify retry curve (1.5s/3.5s/6s/10s), and improved display/caffeinate lifecycle handling ([9a7100b](https://github.com/Unnidentified/byper/commit/9a7100b))
 
 #### repo:
-- Synced bypass reconnect state, tightened the verify retry curve (1.5s/3.5s/6s/10s), and improved display/caffeinate lifecycle handling ([9a7100b](https://github.com/Unnidentified/byper/commit/9a7100b))
-
 * docs: document 1.5s/3.5s/6s/10s retry curve in ARCHITECTURE.md and harmonize VERSION to 2.2.8 by @Unnidentified in [f94e8b4](https://github.com/Unnidentified/byper/commit/f94e8b4)
 * Release 2.2.8: Bypass reconnect sync, tightened verify retry curve, display/caffeinate lifecycle by @Unnidentified in [9a7100b](https://github.com/Unnidentified/byper/commit/9a7100b)
 * Docs: byper.org one-line install, SIP-relaxation as documented prerequisite, fix stale references by @Unnidentified in [19fe887](https://github.com/Unnidentified/byper/commit/19fe887)
@@ -455,8 +390,6 @@ Starting after `v3.2.4`, versions use plain dotted numbers with no `v` prefix (f
 - Stopped the bypass counter as soon as the engine finishes, added a same-mode guard and hard cap on rapid toggles, lit `On Bypass` immediately while bypassing, sped up per-app LPM switching, and expanded session log exports to 16 columns ([e6c0b7c](https://github.com/Unnidentified/byper/commit/e6c0b7c), [3090e01](https://github.com/Unnidentified/byper/commit/3090e01), [c7de76a](https://github.com/Unnidentified/byper/commit/c7de76a), [da6c1fa](https://github.com/Unnidentified/byper/commit/da6c1fa))
 
 #### repo:
-- Stopped the bypass counter as soon as the engine finishes, added a same-mode guard and hard cap on rapid toggles, lit `On Bypass` immediately while bypassing, sped up per-app LPM switching, and expanded session log exports to 16 columns ([e6c0b7c](https://github.com/Unnidentified/byper/commit/e6c0b7c), [3090e01](https://github.com/Unnidentified/byper/commit/3090e01), [c7de76a](https://github.com/Unnidentified/byper/commit/c7de76a), [da6c1fa](https://github.com/Unnidentified/byper/commit/da6c1fa))
-
 * Installer polish, pill flicker + graph cuts fixed, docs updated by @Unnidentified in [da6c1fa](https://github.com/Unnidentified/byper/commit/da6c1fa)
 * Counter lifecycle fix, auto-caffeinate lights row + latches mid-bypass, extended log export by @Unnidentified in [c7de76a](https://github.com/Unnidentified/byper/commit/c7de76a)
 * Auto-caffeinate on active bypass, faster LPM switching, 'On Bypass' label by @Unnidentified in [3090e01](https://github.com/Unnidentified/byper/commit/3090e01)
@@ -476,8 +409,6 @@ Starting after `v3.2.4`, versions use plain dotted numbers with no `v` prefix (f
 - Derived the status icon strictly from hardware state, fixed the plug-edge race between pollers, enforced manual-over-automation priority for Caffeinate and Powersave, and narrowed the popover from 280 to 244 pt ([9e8b798](https://github.com/Unnidentified/byper/commit/9e8b798), [7134e03](https://github.com/Unnidentified/byper/commit/7134e03))
 
 #### repo:
-- Derived the status icon strictly from hardware state, fixed the plug-edge race between pollers, enforced manual-over-automation priority for Caffeinate and Powersave, and narrowed the popover from 280 to 244 pt ([9e8b798](https://github.com/Unnidentified/byper/commit/9e8b798), [7134e03](https://github.com/Unnidentified/byper/commit/7134e03))
-
 * 2.2.6: caffeine/powersave priority hardening, hardware-first icon, squared popover by @Unnidentified in [7134e03](https://github.com/Unnidentified/byper/commit/7134e03)
 * Icon state: hardware-first derivation, plug-edge race fix, squared popover by @Unnidentified in [9e8b798](https://github.com/Unnidentified/byper/commit/9e8b798)
 
@@ -490,9 +421,6 @@ Starting after `v3.2.4`, versions use plain dotted numbers with no `v` prefix (f
 - Bounded every layer of the apply counter so rapid toggles cannot loop ([367d687](https://github.com/Unnidentified/byper/commit/367d687))
 
 #### repo:
-- Collapsed the dual variant into a single core build without Presets, Threshold, or Slow Charge, upgraded cleanly over legacy bundle names, and reset hold and Low Power Mode on uninstall ([a2dc839](https://github.com/Unnidentified/byper/commit/a2dc839), [4c08dd5](https://github.com/Unnidentified/byper/commit/4c08dd5))
-- Bounded every layer of the apply counter so rapid toggles cannot loop ([367d687](https://github.com/Unnidentified/byper/commit/367d687))
-
 * 2.2.5: vanilla feature set is now the only build; drop all vanilla-variant naming by @Unnidentified in [4c08dd5](https://github.com/Unnidentified/byper/commit/4c08dd5)
 * Merge vanilla branch into main: vanilla feature set becomes the product by @Unnidentified in [a2dc839](https://github.com/Unnidentified/byper/commit/a2dc839)
 * build_pkg.sh: keep the branded installer in the repo folder, no Desktop copy by @Unnidentified in [43fda30](https://github.com/Unnidentified/byper/commit/43fda30)
@@ -514,10 +442,6 @@ Starting after `v3.2.4`, versions use plain dotted numbers with no `v` prefix (f
 - Pre-release renamed from `v2.2.0 (beta)` to `v2.2.0-beta.1`
 
 #### repo:
-- Compiled out Presets, Threshold, and Slow Charge from the stable path and started wrapping installer `.pkg` files in icon-branded DMGs ([bdb13c2](https://github.com/Unnidentified/byper/commit/bdb13c2))
-- Removed an embedded development credential from `powerui.m` in favour of `BYP_SUDO_PASS` from the environment ([64a2442](https://github.com/Unnidentified/byper/commit/64a2442))
-- Pre-release renamed from `v2.2.0 (beta)` to `v2.2.0-beta.1`
-
 * Vanilla variant 2.2.0: bypass + powersave + caffeinate + settings only; compile-time VANILLA flag removes Presets/Threshold/Slow Charge rows and machines; icon applied during pkg build (NSWorkspace) and wrapped in DMG; README warns Threshold only engages while freshly armed and Slow Charge re-enables bypass (unknown issue) by @Unnidentified in [bdb13c2](https://github.com/Unnidentified/byper/commit/bdb13c2)
 * Docs: add CUSTOM-FILE-ICONS.md , why Finder custom-icon branding fails with Rez/DeRez and the NSWorkspace one-liner that works by @Unnidentified in [7654446](https://github.com/Unnidentified/byper/commit/7654446)
 * PKG: fix Finder custom icon embedding using NSWorkspace and refresh multi-res AppIcon.icns by @Unnidentified in [f021d19](https://github.com/Unnidentified/byper/commit/f021d19)
@@ -535,9 +459,6 @@ Starting after `v3.2.4`, versions use plain dotted numbers with no `v` prefix (f
 - Pre-release renamed from `v2.1.0 (beta)` to `v2.1.0-beta.1`
 
 #### repo:
-- Initial public beta: direct AC charge bypass, `byper` CLI with live monitor/status/rails/JSON output, menu bar app with bypass/powersave/caffeinate, and installer package with SUID helper and shell completions
-- Pre-release renamed from `v2.1.0 (beta)` to `v2.1.0-beta.1`
-
 * Update project description for clarity by @Unnidentified in [dd53edd](https://github.com/Unnidentified/byper/commit/dd53edd)
 * Update README to remove 'telemetry' from description by @Unnidentified in [4867fe4](https://github.com/Unnidentified/byper/commit/4867fe4)
 * Add README.md for byper utility by @Unnidentified in [ec71c85](https://github.com/Unnidentified/byper/commit/ec71c85)
