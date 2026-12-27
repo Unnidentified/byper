@@ -17,13 +17,13 @@ codesign --verify --deep --strict byper.app
 ./bin/byper --help | grep -q Usage:
 ```
 
-To mirror CI's `Security checks` locally (run in `bash` so `$src` word-splits):
+To mirror CI's `Security checks` locally (run in `bash` so `$sources` word-splits):
 
 ```bash
-src="$(sed -n 's/^SRC = //p' Makefile)"
+sources="$(sed -n 's/^SRC = //p' Makefile)"
 helper="$(sed -n 's/^HELPER_SRC = //p' Makefile)"
-clang --analyze -Xanalyzer -analyzer-output=text -std=c11 -fobjc-arc -target arm64-apple-macos11.0 -Wno-unguarded-availability-new -I src $src $helper
-clang -O1 -g -fsanitize=address,undefined -fno-omit-frame-pointer -std=c11 -fobjc-arc -target arm64-apple-macos11.0 -Wno-unguarded-availability-new -I src $src -framework IOKit -framework CoreFoundation -framework Foundation -framework CoreGraphics -o /tmp/byper-asan && /tmp/byper-asan --help >/dev/null
+clang --analyze -Xanalyzer -analyzer-output=text -std=c11 -fobjc-arc -target arm64-apple-macos11.0 -Wno-unguarded-availability-new -I src $sources $helper
+clang -O1 -g -fsanitize=address,undefined -fno-omit-frame-pointer -std=c11 -fobjc-arc -target arm64-apple-macos11.0 -Wno-unguarded-availability-new -I src $sources -framework IOKit -framework CoreFoundation -framework Foundation -framework CoreGraphics -o /tmp/byper-asan && /tmp/byper-asan --help >/dev/null
 clang -O1 -g -fsanitize=address,undefined -fno-omit-frame-pointer -std=c11 -target arm64-apple-macos11.0 -Wno-unguarded-availability-new $helper -o /tmp/byper-installer-asan && (/tmp/byper-installer-asan || test "$?" -eq 2)
 ```
 
