@@ -70,14 +70,19 @@ final class BatteryMonitor: ObservableObject {
         }
     }
     
-    @Published var powerMode: PowerMode = PowerMode(rawValue: UserDefaults.standard.string(forKey: "byp_power_mode") ?? "charging") ?? .charging {
+    private let defaults: UserDefaults
+    private let manageLoginItem: Bool
+    private let onRequestQuit: (() -> Void)?
+    private var isShutDown = false
+
+    @Published var powerMode: PowerMode = .charging {
         didSet {
-            UserDefaults.standard.set(powerMode.rawValue, forKey: "byp_power_mode")
+            defaults.set(powerMode.rawValue, forKey: "byp_power_mode")
         }
     }
     // Engine-confirmed mode: drives the status-bar icon and waits for the CLI apply.
     // powerMode is UI-facing and flips instantly on slider passes.
-    @Published var appliedPowerMode: PowerMode = PowerMode(rawValue: UserDefaults.standard.string(forKey: "byp_power_mode") ?? "charging") ?? .charging
+    @Published var appliedPowerMode: PowerMode = .charging
     private var pendingEngineApply = false
     private var pendingEngineMode: PowerMode?
     private var lastIOKitAmps: Int = 0
@@ -93,10 +98,10 @@ final class BatteryMonitor: ObservableObject {
     private var counterTicker: Timer?
     @Published var targetPowerMode: PowerMode? = nil
     
-    @Published var percentage: Int = (UserDefaults.standard.integer(forKey: "byp_cached_pct") != 0) ? UserDefaults.standard.integer(forKey: "byp_cached_pct") : 100
-    @Published var isCharging: Bool = UserDefaults.standard.bool(forKey: "byp_cached_charging")
-    @Published var isPluggedIn: Bool = (UserDefaults.standard.object(forKey: "byp_cached_plugged") != nil) ? UserDefaults.standard.bool(forKey: "byp_cached_plugged") : true
-    @Published var isHold: Bool = UserDefaults.standard.bool(forKey: "byp_cached_hold")
+    @Published var percentage: Int = 100
+    @Published var isCharging: Bool = false
+    @Published var isPluggedIn: Bool = true
+    @Published var isHold: Bool = false
     @Published var powerSourceTitle: String = "Battery Power"
     @Published var isLowPowerMode: Bool = false
     @Published var highEnergyApps: [String] = []
@@ -107,10 +112,10 @@ final class BatteryMonitor: ObservableObject {
     // The per-app submenu inside the powersave dropdown, the same second level
     // caffeinate's "Per app" row has. Both are in the panel refit chain.
     @Published var isAppPickerSubmenuExpanded: Bool = false
-    @Published var autoLPMBundleIds: Set<String> = BatteryMonitor.loadAutoLPMBundleIds() {
+    @Published var autoLPMBundleIds: Set<String> = [] {
         didSet {
             if autoLPMBundleIds != oldValue {
-                UserDefaults.standard.set(Array(autoLPMBundleIds), forKey: "byp_auto_lpm_bundle_ids")
+                defaults.set(Array(autoLPMBundleIds), forKey: "byp_auto_lpm_bundle_ids")
                 reconcileAutoLPM()
             }
         }
@@ -124,25 +129,22 @@ final class BatteryMonitor: ObservableObject {
     @Published var isSlowChargeMenuExpanded: Bool = false
     @Published var isBypassOptionsExpanded: Bool = false
     // Quit hook: resume charging so the machine is not left bypassing with no UI running
-    @Published var disableBypassOnQuit: Bool = UserDefaults.standard.bool(forKey: "byp_disable_bypass_on_quit") {
+    @Published var disableBypassOnQuit: Bool = false {
         didSet {
-            UserDefaults.standard.set(disableBypassOnQuit, forKey: "byp_disable_bypass_on_quit")
+            defaults.set(disableBypassOnQuit, forKey: "byp_disable_bypass_on_quit")
         }
     }
-    @Published var autoBypassThresholdEnabled: Bool = UserDefaults.standard.bool(forKey: "byp_auto_bypass_threshold_enabled") {
+    @Published var autoBypassThresholdEnabled: Bool = false {
         didSet {
-            UserDefaults.standard.set(autoBypassThresholdEnabled, forKey: "byp_auto_bypass_threshold_enabled")
+            defaults.set(autoBypassThresholdEnabled, forKey: "byp_auto_bypass_threshold_enabled")
             if autoBypassThresholdEnabled {
                 checkAutoBypassThreshold()
             }
         }
     }
-    @Published var autoBypassThreshold: Int = {
-        let stored = UserDefaults.standard.integer(forKey: "byp_auto_bypass_threshold")
-        return (10...90).contains(stored) ? stored : 40
-    }() {
+    @Published var autoBypassThreshold: Int = 40 {
         didSet {
-            UserDefaults.standard.set(autoBypassThreshold, forKey: "byp_auto_bypass_threshold")
+            defaults.set(autoBypassThreshold, forKey: "byp_auto_bypass_threshold")
             checkAutoBypassThreshold()
         }
     }
@@ -155,16 +157,16 @@ final class BatteryMonitor: ObservableObject {
     // USER BYPASS ALWAYS WINS: appliedPowerMode == .bypass (set only by user actions,
     // never by the 4s reconcile) suspends the cycle; reconcile-driven powerMode flips
     // during the rest phase are ignored so the cycle can't self-cancel.
-    @Published var slowChargeEnabled: Bool = UserDefaults.standard.bool(forKey: "byp_slow_charge_enabled") {
+    @Published var slowChargeEnabled: Bool = false {
         didSet {
             // Slow Charge is not offered (known issue where the duty cycle
             // re-engages bypass after some time). Force the flag off so no
             // stale persisted state can ever arm the cycle.
             if slowChargeEnabled {
                 slowChargeEnabled = false
-                UserDefaults.standard.set(false, forKey: "byp_slow_charge_enabled")
+                defaults.set(false, forKey: "byp_slow_charge_enabled")
             }
-            UserDefaults.standard.set(slowChargeEnabled, forKey: "byp_slow_charge_enabled")
+            defaults.set(slowChargeEnabled, forKey: "byp_slow_charge_enabled")
             updateSlowChargeCycle()
         }
     }
@@ -174,25 +176,25 @@ final class BatteryMonitor: ObservableObject {
     // Mutually exclusive with "Off on exit": enabling one while the other is on
     // is REFUSED at the model level (the UI lock is cosmetic only, custom
     // ToggleStyle bodies do not reliably honor .disabled()).
-    @Published var slowChargeAlwaysOn: Bool = UserDefaults.standard.bool(forKey: "byp_slow_charge_always") {
+    @Published var slowChargeAlwaysOn: Bool = false {
         didSet {
             if slowChargeAlwaysOn && slowChargeOffOnExit {
                 slowChargeAlwaysOn = false // refuse: the other option is active
                 return
             }
-            UserDefaults.standard.set(slowChargeAlwaysOn, forKey: "byp_slow_charge_always")
+            defaults.set(slowChargeAlwaysOn, forKey: "byp_slow_charge_always")
             updateSlowChargeCycle()
         }
     }
     // "Off on exit": quitting the app resumes normal charging instead of leaving
     // a rest-phase hold in place. Same mutual exclusion, enforced here too.
-    @Published var slowChargeOffOnExit: Bool = UserDefaults.standard.bool(forKey: "byp_slow_charge_off_exit") {
+    @Published var slowChargeOffOnExit: Bool = false {
         didSet {
             if slowChargeOffOnExit && slowChargeAlwaysOn {
                 slowChargeOffOnExit = false // refuse: the other option is active
                 return
             }
-            UserDefaults.standard.set(slowChargeOffOnExit, forKey: "byp_slow_charge_off_exit")
+            defaults.set(slowChargeOffOnExit, forKey: "byp_slow_charge_off_exit")
         }
     }
     // Seconds charging per cycle (burst) vs seconds holding per cycle (rest).
@@ -268,11 +270,11 @@ final class BatteryMonitor: ObservableObject {
     private var autoLPMReconcileTimer: Timer?
     private var appIconCache: [String: NSImage] = [:]
 
-    static func loadAutoLPMBundleIds() -> Set<String> {
-        if let ids = UserDefaults.standard.object(forKey: "byp_auto_lpm_bundle_ids") as? Set<String> {
+    static func loadAutoLPMBundleIds(from defaults: UserDefaults = .standard) -> Set<String> {
+        if let ids = defaults.object(forKey: "byp_auto_lpm_bundle_ids") as? Set<String> {
             return ids
         }
-        if let ids = UserDefaults.standard.array(forKey: "byp_auto_lpm_bundle_ids") as? [String] {
+        if let ids = defaults.array(forKey: "byp_auto_lpm_bundle_ids") as? [String] {
             return Set(ids)
         }
         return []
@@ -304,58 +306,53 @@ final class BatteryMonitor: ObservableObject {
     @Published var showLoggerInfo: Bool = false
     @Published var wavePhase: Double = 0.0
     private var lastWaveTime: TimeInterval = 0.0
-    @Published var autoHoldOnPlug: Bool = UserDefaults.standard.bool(forKey: "byp_auto_hold_on_plug") {
+    @Published var autoHoldOnPlug: Bool = false {
         didSet {
-            UserDefaults.standard.set(autoHoldOnPlug, forKey: "byp_auto_hold_on_plug")
+            defaults.set(autoHoldOnPlug, forKey: "byp_auto_hold_on_plug")
             if autoHoldOnPlug && isPluggedIn && !isHold {
                 engageAutoHoldOnPlug()
             }
         }
     }
-    @Published var autoHoldOnDisplay: Bool = {
-        if UserDefaults.standard.object(forKey: "byp_auto_hold_on_display") == nil {
-            return true
-        }
-        return UserDefaults.standard.bool(forKey: "byp_auto_hold_on_display")
-    }() {
+    @Published var autoHoldOnDisplay: Bool = true {
         didSet {
-            UserDefaults.standard.set(autoHoldOnDisplay, forKey: "byp_auto_hold_on_display")
+            defaults.set(autoHoldOnDisplay, forKey: "byp_auto_hold_on_display")
             if autoHoldOnDisplay && isPluggedIn && !isHold && Self.hasExternalDisplayConnected() {
                 engageAutoHoldOnPlug()
             }
         }
     }
     @Published var lastHoldPriorToUnplug: Bool = false
-    @Published var autoHoldAtLogin: Bool = UserDefaults.standard.bool(forKey: "byp_auto_hold_at_login") {
+    @Published var autoHoldAtLogin: Bool = false {
         didSet {
-            UserDefaults.standard.set(autoHoldAtLogin, forKey: "byp_auto_hold_at_login")
+            defaults.set(autoHoldAtLogin, forKey: "byp_auto_hold_at_login")
             updateLoginItem(enabled: autoHoldAtLogin)
             if autoHoldAtLogin && isPluggedIn && !isHold {
                 engageAutoHoldOnPlug()
             }
         }
     }
-    @Published var autoCaffeineOnBypass: Bool = UserDefaults.standard.bool(forKey: "byp_auto_caffeine_on_bypass") {
+    @Published var autoCaffeineOnBypass: Bool = false {
         didSet {
-            UserDefaults.standard.set(autoCaffeineOnBypass, forKey: "byp_auto_caffeine_on_bypass")
+            defaults.set(autoCaffeineOnBypass, forKey: "byp_auto_caffeine_on_bypass")
         }
     }
-    @Published var caffeineAlwaysOn: Bool = UserDefaults.standard.bool(forKey: "byp_caffeine_always_on") {
+    @Published var caffeineAlwaysOn: Bool = false {
         didSet {
-            UserDefaults.standard.set(caffeineAlwaysOn, forKey: "byp_caffeine_always_on")
+            defaults.set(caffeineAlwaysOn, forKey: "byp_caffeine_always_on")
         }
     }
     // The three newer caffeinate conditions. Same domain, same naming as the pair
     // above, and independent of it: arming one never disarms another.
-    @Published var autoCaffeineOnLidClose: Bool = UserDefaults.standard.bool(forKey: "byp_auto_caffeine_on_lid_close") {
+    @Published var autoCaffeineOnLidClose: Bool = false {
         didSet {
-            UserDefaults.standard.set(autoCaffeineOnLidClose, forKey: "byp_auto_caffeine_on_lid_close")
+            defaults.set(autoCaffeineOnLidClose, forKey: "byp_auto_caffeine_on_lid_close")
             reconcileLidSleep()
         }
     }
-    @Published var autoCaffeineOnCharger: Bool = UserDefaults.standard.bool(forKey: "byp_auto_caffeine_on_charger") {
+    @Published var autoCaffeineOnCharger: Bool = false {
         didSet {
-            UserDefaults.standard.set(autoCaffeineOnCharger, forKey: "byp_auto_caffeine_on_charger")
+            defaults.set(autoCaffeineOnCharger, forKey: "byp_auto_caffeine_on_charger")
         }
     }
     // Per-app caffeinate, the same shape as byp_auto_lpm_bundle_ids: a set of
@@ -363,15 +360,15 @@ final class BatteryMonitor: ObservableObject {
     // arming flag is separate from the set on purpose: selecting "Per app" before
     // picking anything must stick, and switching away and back must not drop the
     // selection.
-    @Published var autoCaffeinePerApp: Bool = UserDefaults.standard.bool(forKey: "byp_auto_caffeine_per_app") {
+    @Published var autoCaffeinePerApp: Bool = false {
         didSet {
-            UserDefaults.standard.set(autoCaffeinePerApp, forKey: "byp_auto_caffeine_per_app")
+            defaults.set(autoCaffeinePerApp, forKey: "byp_auto_caffeine_per_app")
         }
     }
-    @Published var autoCaffeineBundleIds: Set<String> = BatteryMonitor.loadAutoCaffeineBundleIds() {
+    @Published var autoCaffeineBundleIds: Set<String> = [] {
         didSet {
             if autoCaffeineBundleIds != oldValue {
-                UserDefaults.standard.set(Array(autoCaffeineBundleIds), forKey: "byp_auto_caffeine_bundle_ids")
+                defaults.set(Array(autoCaffeineBundleIds), forKey: "byp_auto_caffeine_bundle_ids")
             }
         }
     }
@@ -393,16 +390,16 @@ final class BatteryMonitor: ObservableObject {
         return kept + checked.filter { !kept.contains($0) }
     }
 
-    private var caffeineArmedOrder: [CaffeineCondition] = BatteryMonitor.loadCaffeineArmedOrder()
+    private var caffeineArmedOrder: [CaffeineCondition] = []
 
-    private static func loadCaffeineArmedOrder() -> [CaffeineCondition] {
-        let raw = UserDefaults.standard.stringArray(forKey: "byp_caffeine_armed_order") ?? []
+    private static func loadCaffeineArmedOrder(from defaults: UserDefaults = .standard) -> [CaffeineCondition] {
+        let raw = defaults.stringArray(forKey: "byp_caffeine_armed_order") ?? []
         var seen = Set<CaffeineCondition>()
         return raw.compactMap { CaffeineCondition(rawValue: $0) }.filter { seen.insert($0).inserted }
     }
 
     private func persistCaffeineArmedOrder() {
-        UserDefaults.standard.set(caffeineArmedOrder.map(\.rawValue), forKey: "byp_caffeine_armed_order")
+        defaults.set(caffeineArmedOrder.map(\.rawValue), forKey: "byp_caffeine_armed_order")
     }
 
     // The armed set, in the order the user checked it. Derived from the persisted
@@ -461,16 +458,16 @@ final class BatteryMonitor: ObservableObject {
     }
 
     // The settings row's second line, in check order.
-    private var settingsArmedOrder: [SettingsAutomation] = BatteryMonitor.loadSettingsArmedOrder()
+    private var settingsArmedOrder: [SettingsAutomation] = []
 
-    private static func loadSettingsArmedOrder() -> [SettingsAutomation] {
-        let raw = UserDefaults.standard.stringArray(forKey: "byp_settings_armed_order") ?? []
+    private static func loadSettingsArmedOrder(from defaults: UserDefaults = .standard) -> [SettingsAutomation] {
+        let raw = defaults.stringArray(forKey: "byp_settings_armed_order") ?? []
         var seen = Set<SettingsAutomation>()
         return raw.compactMap { SettingsAutomation(rawValue: $0) }.filter { seen.insert($0).inserted }
     }
 
     private func persistSettingsArmedOrder() {
-        UserDefaults.standard.set(settingsArmedOrder.map(\.rawValue), forKey: "byp_settings_armed_order")
+        defaults.set(settingsArmedOrder.map(\.rawValue), forKey: "byp_settings_armed_order")
     }
 
     func isSettingsArmed(_ automation: SettingsAutomation) -> Bool {
@@ -509,14 +506,9 @@ final class BatteryMonitor: ObservableObject {
     // condition: the bundle id set is the picker's memory, this flag is the
     // arming state. An install that already has a selection and no key starts
     // armed, so the upgrade does not silently disable the automation.
-    @Published var autoLPMPerApp: Bool = {
-        if UserDefaults.standard.object(forKey: "byp_auto_lpm_per_app") == nil {
-            return !BatteryMonitor.loadAutoLPMBundleIds().isEmpty
-        }
-        return UserDefaults.standard.bool(forKey: "byp_auto_lpm_per_app")
-    }() {
+    @Published var autoLPMPerApp: Bool = false {
         didSet {
-            UserDefaults.standard.set(autoLPMPerApp, forKey: "byp_auto_lpm_per_app")
+            defaults.set(autoLPMPerApp, forKey: "byp_auto_lpm_per_app")
             reconcileAutoLPM()
         }
     }
@@ -536,18 +528,15 @@ final class BatteryMonitor: ObservableObject {
         autoLPMPerApp ? "p.app" : ""
     }
 
-    private static func loadAutoCaffeineBundleIds() -> Set<String> {
-        Set(UserDefaults.standard.stringArray(forKey: "byp_auto_caffeine_bundle_ids") ?? [])
+    private static func loadAutoCaffeineBundleIds(from defaults: UserDefaults = .standard) -> Set<String> {
+        Set(defaults.stringArray(forKey: "byp_auto_caffeine_bundle_ids") ?? [])
     }
     // Master slider (0.0 = everything off, 1.0 = fully on). Dragging it down fades the
     // menu rows out chronologically and disables each feature as the knob passes its
     // row; sliding back up over a row restores the state it had when it was disabled.
-    @Published var masterLevel: Double = {
-        if UserDefaults.standard.object(forKey: "byp_master_level") == nil { return 1.0 }
-        return min(max(UserDefaults.standard.double(forKey: "byp_master_level"), 0), 1)
-    }() {
+    @Published var masterLevel: Double = 1.0 {
         didSet {
-            UserDefaults.standard.set(masterLevel, forKey: "byp_master_level")
+            defaults.set(masterLevel, forKey: "byp_master_level")
             masterLevelMoved = true
             handleMasterRowCrossings(oldValue: oldValue)
         }
@@ -578,13 +567,17 @@ final class BatteryMonitor: ObservableObject {
     func saveStateAndQuit() {
         updateCaffeineAssertion(active: false)
         let wasBypassing = isPluggedIn && (isHold || appliedPowerMode == .bypass || powerMode == .bypass)
-        UserDefaults.standard.set(wasBypassing, forKey: "byp_resume_bypass_on_launch")
+        defaults.set(wasBypassing, forKey: "byp_resume_bypass_on_launch")
         if wasBypassing {
             DispatchQueue.global(qos: .userInitiated).async {
                 _ = CLIEngineBridge.disableHoldSync()
             }
         }
-        NSApplication.shared.terminate(nil)
+        if let onRequestQuit = onRequestQuit {
+            onRequestQuit()
+        } else {
+            NSApplication.shared.terminate(nil)
+        }
     }
     // Per-row master-slider cutoffs: knob position (1 - level) over the menu body
     // disables each feature as it passes down and restores it sliding back up.
@@ -825,14 +818,58 @@ final class BatteryMonitor: ObservableObject {
     private var recordingStartTime: Date?
     private var sessionLogRecords: [String] = []
 
-    init() {
+    init(
+        defaults: UserDefaults = .standard,
+        manageLoginItem: Bool = true,
+        onRequestQuit: (() -> Void)? = nil
+    ) {
+        self.defaults = defaults
+        self.manageLoginItem = manageLoginItem
+        self.onRequestQuit = onRequestQuit
+
+        let initialMode = PowerMode(rawValue: defaults.string(forKey: "byp_power_mode") ?? "charging") ?? .charging
+        self.powerMode = initialMode
+        self.appliedPowerMode = initialMode
+        let cachedPct = defaults.integer(forKey: "byp_cached_pct")
+        self.percentage = cachedPct != 0 ? cachedPct : 100
+        self.isCharging = defaults.bool(forKey: "byp_cached_charging")
+        self.isPluggedIn = defaults.object(forKey: "byp_cached_plugged") != nil ? defaults.bool(forKey: "byp_cached_plugged") : true
+        self.isHold = defaults.bool(forKey: "byp_cached_hold")
+        let lpmIds = Self.loadAutoLPMBundleIds(from: defaults)
+        self.autoLPMBundleIds = lpmIds
+        self.disableBypassOnQuit = defaults.bool(forKey: "byp_disable_bypass_on_quit")
+        self.autoBypassThresholdEnabled = defaults.bool(forKey: "byp_auto_bypass_threshold_enabled")
+        let storedThreshold = defaults.integer(forKey: "byp_auto_bypass_threshold")
+        self.autoBypassThreshold = (10...90).contains(storedThreshold) ? storedThreshold : 40
+        self.slowChargeEnabled = defaults.bool(forKey: "byp_slow_charge_enabled")
+        self.slowChargeAlwaysOn = defaults.bool(forKey: "byp_slow_charge_always")
+        self.slowChargeOffOnExit = defaults.bool(forKey: "byp_slow_charge_off_exit")
+        self.autoHoldOnPlug = defaults.bool(forKey: "byp_auto_hold_on_plug")
+        self.autoHoldOnDisplay = defaults.object(forKey: "byp_auto_hold_on_display") == nil ? true : defaults.bool(forKey: "byp_auto_hold_on_display")
+        self.autoHoldAtLogin = defaults.bool(forKey: "byp_auto_hold_at_login")
+        self.autoCaffeineOnBypass = defaults.bool(forKey: "byp_auto_caffeine_on_bypass")
+        self.caffeineAlwaysOn = defaults.bool(forKey: "byp_caffeine_always_on")
+        self.autoCaffeineOnLidClose = defaults.bool(forKey: "byp_auto_caffeine_on_lid_close")
+        self.autoCaffeineOnCharger = defaults.bool(forKey: "byp_auto_caffeine_on_charger")
+        self.autoCaffeinePerApp = defaults.bool(forKey: "byp_auto_caffeine_per_app")
+        self.autoCaffeineBundleIds = Self.loadAutoCaffeineBundleIds(from: defaults)
+        self.caffeineArmedOrder = Self.loadCaffeineArmedOrder(from: defaults)
+        self.settingsArmedOrder = Self.loadSettingsArmedOrder(from: defaults)
+        self.autoLPMPerApp = defaults.object(forKey: "byp_auto_lpm_per_app") == nil ? !lpmIds.isEmpty : defaults.bool(forKey: "byp_auto_lpm_per_app")
+        self.masterLevel = defaults.object(forKey: "byp_master_level") == nil ? 1.0 : min(max(defaults.double(forKey: "byp_master_level"), 0), 1)
+        if let rawPreset = defaults.string(forKey: "byp_active_preset") {
+            self.activePreset = Preset(rawValue: rawPreset)
+        }
+        self.presetSnapshots = Self.loadPresetSnapshots(from: defaults)
+        self.preActivationSnapshot = Self.loadPreActivationSnapshot(from: defaults)
+
         // Reap any caffeinate child a previous instance left behind before this
         // one can spawn its own. A SIGKILL or a crash never reaches the stop
         // path, so the child outlives the app and holds its assertions forever.
         Self.reapOrphanedCaffeinateChildren()
         load24hTemperatureHistory()
         // App picker renders instantly from disk cache; restart kicks the background re-scan for newly installed apps
-        installedApps = Self.loadCachedInstalledApps()
+        installedApps = Self.loadCachedInstalledApps(from: defaults)
         hasLoadedInstalledApps = !installedApps.isEmpty
         refreshInstalledApps()
         updateLoginItem(enabled: autoHoldAtLogin)
@@ -868,8 +905,8 @@ final class BatteryMonitor: ObservableObject {
         }
         // Bypass was active at last quit: the quit button disabled it for the
         // session; re-engage it now (never over Slow Charge: it owns the policy).
-        if UserDefaults.standard.bool(forKey: "byp_resume_bypass_on_launch") {
-            UserDefaults.standard.set(false, forKey: "byp_resume_bypass_on_launch")
+        if defaults.bool(forKey: "byp_resume_bypass_on_launch") {
+            defaults.set(false, forKey: "byp_resume_bypass_on_launch")
             if isPluggedIn && !slowChargeEnabled {
                 DispatchQueue.global(qos: .userInitiated).async {
                     _ = CLIEngineBridge.enableHoldSync()
@@ -879,11 +916,11 @@ final class BatteryMonitor: ObservableObject {
             }
         }
         // Persisted Slow Charge must re-arm at launch (the didSet never fires for
-        // the UserDefaults-seeded initial value). Also normalize the mutually
+        // the defaults-seeded initial value). Also normalize the mutually
         // exclusive sub-options in case a stale build persisted both on.
         if slowChargeEnabled {
             slowChargeEnabled = false
-            UserDefaults.standard.set(false, forKey: "byp_slow_charge_enabled")
+            defaults.set(false, forKey: "byp_slow_charge_enabled")
         }
         updateSlowChargeCycle()
         
@@ -1753,38 +1790,35 @@ final class BatteryMonitor: ObservableObject {
     }
 
     // Neither mode is active on a fresh install
-    @Published var activePreset: Preset? = {
-        guard let raw = UserDefaults.standard.string(forKey: "byp_active_preset") else { return nil }
-        return BatteryMonitor.Preset(rawValue: raw)
-    }() {
+    @Published var activePreset: Preset? = nil {
         didSet {
-            if let p = activePreset { UserDefaults.standard.set(p.rawValue, forKey: "byp_active_preset") }
-            else { UserDefaults.standard.removeObject(forKey: "byp_active_preset") }
+            if let p = activePreset { defaults.set(p.rawValue, forKey: "byp_active_preset") }
+            else { defaults.removeObject(forKey: "byp_active_preset") }
         }
     }
     // Rename state (long-press a mode name in the popover to edit it)
     @Published var renamingPreset: Preset? = nil
     @Published var renameText: String = ""
 
-    private var presetSnapshots: [Preset: PresetSnapshot] = BatteryMonitor.loadPresetSnapshots()
-    private var preActivationSnapshot: PresetSnapshot? = BatteryMonitor.loadPreActivationSnapshot()
+    private var presetSnapshots: [Preset: PresetSnapshot] = [:]
+    private var preActivationSnapshot: PresetSnapshot? = nil
     private var presetCaptureCancellable: AnyCancellable?
 
-    private static func loadPresetSnapshots() -> [Preset: PresetSnapshot] {
-        guard let data = UserDefaults.standard.data(forKey: "byp_preset_snapshots"),
+    private static func loadPresetSnapshots(from defaults: UserDefaults = .standard) -> [Preset: PresetSnapshot] {
+        guard let data = defaults.data(forKey: "byp_preset_snapshots"),
               let decoded = try? JSONDecoder().decode([Preset: PresetSnapshot].self, from: data) else { return [:] }
         return decoded
     }
 
-    private static func loadPreActivationSnapshot() -> PresetSnapshot? {
-        guard let data = UserDefaults.standard.data(forKey: "byp_preset_pre_activation"),
+    private static func loadPreActivationSnapshot(from defaults: UserDefaults = .standard) -> PresetSnapshot? {
+        guard let data = defaults.data(forKey: "byp_preset_pre_activation"),
               let decoded = try? JSONDecoder().decode(PresetSnapshot.self, from: data) else { return nil }
         return decoded
     }
 
     private func persistPresetSnapshots() {
         if let data = try? JSONEncoder().encode(presetSnapshots) {
-            UserDefaults.standard.set(data, forKey: "byp_preset_snapshots")
+            defaults.set(data, forKey: "byp_preset_snapshots")
         }
     }
 
@@ -1800,7 +1834,7 @@ final class BatteryMonitor: ObservableObject {
         // Remember the user's current setup so deactivating restores it exactly
         preActivationSnapshot = PresetSnapshot(from: self)
         if let data = try? JSONEncoder().encode(preActivationSnapshot) {
-            UserDefaults.standard.set(data, forKey: "byp_preset_pre_activation")
+            defaults.set(data, forKey: "byp_preset_pre_activation")
         }
         activePreset = preset
         if let saved = presetSnapshots[preset] {
@@ -1819,7 +1853,7 @@ final class BatteryMonitor: ObservableObject {
         if let snap = preActivationSnapshot {
             snap.apply(to: self)
             preActivationSnapshot = nil
-            UserDefaults.standard.removeObject(forKey: "byp_preset_pre_activation")
+            defaults.removeObject(forKey: "byp_preset_pre_activation")
         }
     }
 
@@ -1842,7 +1876,7 @@ final class BatteryMonitor: ObservableObject {
     }
 
     func presetDisplayName(_ preset: Preset) -> String {
-        UserDefaults.standard.string(forKey: "byp_preset_name_\(preset.rawValue)")
+        defaults.string(forKey: "byp_preset_name_\(preset.rawValue)")
             ?? (preset == .travel ? "Travel" : "Docked")
     }
 
@@ -1850,9 +1884,9 @@ final class BatteryMonitor: ObservableObject {
         let key = "byp_preset_name_\(preset.rawValue)"
         let trimmed = name.trimmingCharacters(in: .whitespaces)
         if trimmed.isEmpty || trimmed == presetDisplayName(preset) {
-            UserDefaults.standard.removeObject(forKey: key)
+            defaults.removeObject(forKey: key)
         } else {
-            UserDefaults.standard.set(trimmed, forKey: key)
+            defaults.set(trimmed, forKey: key)
         }
         objectWillChange.send()
     }
@@ -1876,24 +1910,24 @@ final class BatteryMonitor: ObservableObject {
                 self.hasLoadedInstalledApps = true
                 guard !apps.isEmpty || self.installedApps.isEmpty else { return }
                 self.installedApps = apps
-                Self.persistInstalledApps(apps)
+                Self.persistInstalledApps(apps, to: self.defaults)
             }
         }
     }
 
     private static let installedAppsCacheKey = "byp_cached_installed_apps"
 
-    private static func loadCachedInstalledApps() -> [InstalledAppInfo] {
-        guard let raw = UserDefaults.standard.array(forKey: installedAppsCacheKey) as? [[String: String]] else { return [] }
+    private static func loadCachedInstalledApps(from defaults: UserDefaults = .standard) -> [InstalledAppInfo] {
+        guard let raw = defaults.array(forKey: installedAppsCacheKey) as? [[String: String]] else { return [] }
         return raw.compactMap { dict in
             guard let bundleID = dict["bundleID"], let name = dict["name"], let path = dict["path"] else { return nil }
             return InstalledAppInfo(bundleID: bundleID, name: name, path: path)
         }
     }
 
-    private static func persistInstalledApps(_ apps: [InstalledAppInfo]) {
+    private static func persistInstalledApps(_ apps: [InstalledAppInfo], to defaults: UserDefaults = .standard) {
         let raw = apps.map { ["bundleID": $0.bundleID, "name": $0.name, "path": $0.path] }
-        UserDefaults.standard.set(raw, forKey: installedAppsCacheKey)
+        defaults.set(raw, forKey: installedAppsCacheKey)
     }
 
     private static func scanInstalledApps() -> [InstalledAppInfo] {
@@ -2401,7 +2435,7 @@ final class BatteryMonitor: ObservableObject {
     }
     
     private func load24hTemperatureHistory() {
-        if let saved = UserDefaults.standard.array(forKey: "byp_24h_temp_history") as? [Double], saved.count == 24 {
+        if let saved = defaults.array(forKey: "byp_24h_temp_history") as? [Double], saved.count == 24 {
             self.temperatureHistory = saved
         } else {
             let base = 32.0
@@ -2442,7 +2476,7 @@ final class BatteryMonitor: ObservableObject {
     }
     
     private func save24hTemperatureHistory() {
-        UserDefaults.standard.set(temperatureHistory, forKey: "byp_24h_temp_history")
+        defaults.set(temperatureHistory, forKey: "byp_24h_temp_history")
     }
     
     func refreshEnergyApps() {
@@ -2456,6 +2490,7 @@ final class BatteryMonitor: ObservableObject {
     }
 
     private func updateLoginItem(enabled: Bool) {
+        guard manageLoginItem else { return }
         if #available(macOS 13.0, *) {
             do {
                 if enabled {
@@ -2486,36 +2521,70 @@ final class BatteryMonitor: ObservableObject {
         }
     }
 
-    deinit {
+    func shutdown() {
+        guard !isShutDown else { return }
+        isShutDown = true
         updateCaffeineAssertion(active: false)
+        caffeineEngaged = false
+        caffeineCancellable?.cancel()
+        caffeineCancellable = nil
+        presetCaptureCancellable?.cancel()
+        presetCaptureCancellable = nil
         if let callback = displayCallback {
             let context = UnsafeMutableRawPointer(Unmanaged.passUnretained(self).toOpaque())
             CGDisplayRemoveReconfigurationCallback(callback, context)
+            displayCallback = nil
         }
         if let dispObs = displayObserver {
             NotificationCenter.default.removeObserver(dispObs)
+            displayObserver = nil
         }
         if let source = runLoopSource {
             CFRunLoopRemoveSource(CFRunLoopGetMain(), source, CFRunLoopMode.commonModes)
+            runLoopSource = nil
         }
         if let obs = powerObserver {
             NotificationCenter.default.removeObserver(obs)
+            powerObserver = nil
         }
         if let wakeObs = wakeObserver {
             NSWorkspace.shared.notificationCenter.removeObserver(wakeObs)
+            wakeObserver = nil
         }
         if let sleepObs = willSleepObserver {
             NSWorkspace.shared.notificationCenter.removeObserver(sleepObs)
+            willSleepObserver = nil
         }
         if let focusObs = focusObserver {
             NSWorkspace.shared.notificationCenter.removeObserver(focusObs)
+            focusObserver = nil
         }
         if let deactivateObs = deactivateObserver {
             NSWorkspace.shared.notificationCenter.removeObserver(deactivateObs)
+            deactivateObserver = nil
         }
         backgroundPollTimer?.invalidate()
+        backgroundPollTimer = nil
         activePollTimer?.invalidate()
+        activePollTimer = nil
+        waveTimer?.invalidate()
+        waveTimer = nil
         logRecordingTimer?.invalidate()
+        logRecordingTimer = nil
         autoLPMReconcileTimer?.invalidate()
+        autoLPMReconcileTimer = nil
+        slowCycleTimer?.invalidate()
+        slowCycleTimer = nil
+        transitionTicker?.invalidate()
+        transitionTicker = nil
+        counterTicker?.invalidate()
+        counterTicker = nil
+        isPopoverVisible = false
+        renamingPreset = nil
+        renameText = ""
+    }
+
+    deinit {
+        shutdown()
     }
 }
