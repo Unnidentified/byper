@@ -272,21 +272,25 @@ bypass on, off and toggle on macOS 13 and later.
 ### The popover
 
 On macOS 26 and later the shell and its notch are one continuous Liquid Glass
-shape, hosted in a borderless non-activating `NSPanel` anchored under the status
-item. The notch is spliced into the same path as the body, so the two read as one
-piece. Two separate glass views would show a seam.
+shape, hosted in a native `.transient` `NSPopover` anchored under the status
+item with `NSPopoverFrame`'s sibling `NSGlassView` hidden so only the custom
+shell draws. AppKit owns the menu bar selection pill, click tracking, and
+transient dismissal. The notch is spliced into the same path as the body, so the
+two read as one piece. Two separate glass views would show a seam.
 
-The panel is `hasShadow = false` on purpose. AppKit derives the window shadow
-from the alpha channel, and a partly transparent shell makes it fall back to a
-rectangular mask, which paints a hard square behind the rounded corners.
-`invalidateShadow()` does not fix it. The glass supplies its own depth.
+The popover window is `hasShadow = false` on purpose. AppKit derives the
+window shadow from the alpha channel, and a partly transparent shell makes it
+fall back to a rectangular mask, which paints a hard square behind the rounded
+corners. `invalidateShadow()` does not fix it. The glass supplies its own depth.
 
-The inner card is opaque and sits on the glass as a sunken panel: a dark rim
+The inner card is opaque and sits on the glass as a sunken panel (`CardRoundedRect`
+with minimal `1` top-right corner matched to the shell and `15` on the other three
+corners; outer shell uses `15` on bottom-right and `26` on the left): a dark rim
 above, a light rim below, and an inner shadow clipped to the card. It is not
 part of the glass and must not be given a `.glassEffect`.
 
-Reduce Transparency, or a system older than macOS 26, falls back to the previous
-dark solid shell.
+Reduce Transparency, or a system older than macOS 26, falls back to the dark
+solid shell.
 
 Every tunable lives in `PopoverTuning` and its three extensions. Change the
 constant there so the value stays in one place. The current values:

@@ -177,20 +177,26 @@ menus track the cursor or the screen sleeps.
 
 `GlassPopover.swift` holds the popover chrome. On macOS 26 and later the shell
 and its notch are one continuous Liquid Glass shape, drawn by
-`NotchedRoundedRect` and hosted in a borderless non-activating `NSPanel`
-anchored under the status item. The notch is spliced into the same path as the
-body, so the two read as one piece. The inner card is opaque
-and sits on the glass as a sunken panel. Reduce Transparency, or an older
-system, falls back to the previous dark solid shell.
+`NotchedRoundedRect` and hosted in a native `.transient` `NSPopover` anchored
+under the status item. AppKit owns the menu bar selection pill, click tracking,
+and transient dismissal, while `NSPopoverFrame`'s sibling `NSGlassView`
+backdrop is hidden so only the custom shell draws. The notch is spliced into
+the same path as the body, so the two read as one piece. The inner card is
+opaque and sits on the glass as a sunken panel using `CardRoundedRect` (sharp
+`1` top-right corner matched to the outer shell, `15` on the other three
+corners; the outer shell matches `15` on bottom-right and keeps `26` on the
+left). Reduce Transparency, or an older system, falls back to the dark solid
+shell.
 
-The panel sets `hasShadow = false`. AppKit derives the window shadow from the
-alpha channel, and a partly transparent shell makes it fall back to a
+The popover window sets `hasShadow = false`. AppKit derives the window shadow
+from the alpha channel, and a partly transparent shell makes it fall back to a
 rectangular mask, which paints a hard square behind the rounded corners.
 `invalidateShadow()` does not correct it, so the glass supplies its own depth.
 
-`PopoverPanelController` runs a four state machine (`closed`, `opening`, `open`,
-`closing`) so one click produces one transition. It installs the event monitors
-on open and removes them on close, and it owns the status item highlight pill.
+`PopoverController` disables `NSHostingController.sizingOptions` so AppKit
+never asynchronously resizes the popover with unrounded sizes, and drives all
+resizes and top-edge pinning synchronously from `PopoverSizeKey` inside a
+zero-duration `CATransaction` / `NSAnimationContext`.
 
 Every tunable lives in `PopoverTuning` in `GlassPopover.swift`, with the
 per-region constants split into `PopoverTuning+Outline.swift`,
@@ -229,3 +235,86 @@ completions.
 | `/usr/local/share/zsh/site-functions/_byper`, `_byp` | Zsh completions |
 | `/usr/local/share/bash-completion/completions/byper`, `byp` | Bash completions |
 | `/Applications/byper.app` | Menu bar app |
+
+## Upstream contract for `pathp`
+
+This section records the factual boundaries of `byper` as published today so a
+future consumer such as `Unnidentified/pathp` can pin releases and reason about
+side effects without guessing how integration will work.
+
+### Release and artifact pinning
+
+- Version source of truth is `src/app/Info.plist`: `CFBundleShortVersionString`
+  holds the dotted release version (currently `3.2.5`) and `CFBundleVersion`
+  holds a monotonic plain integer (currently `24`) that increments on every
+  release.
+- Release tags starting at `3.2.5` use plain dotted versions with no `v`
+  prefix; historical releases through `v3.2.4` keep their existing `v` tags.
+- Release assets use lowercase filenames: `byper-installer-<version>.pkg`,
+  `byper-installer-<version>.dmg`, and `sha256sums.txt`.
+- Release notes live in [changelog.md](changelog.md) under `## <version>` and
+  are extracted by `scripts/extract-changelog.py <version>`.
+
+### Target and privilege facts
+
+- `byper` builds `arm64`-only (Apple Silicon) targeting macOS 11.0+.
+- The CLI at `/usr/local/bin/byper` (with `byp` and `chbypass` symlinks) is
+  installed SUID `root:wheel` mode `4755`.
+- Engaging or releasing bypass requires attaching `lldb` to `PowerUIAgent`,
+  which requires SIP debug relaxation (`csrutil enable --without debug`). See
+  [limitations.md](limitations.md).
+- By contrast, `pathp` builds universal `arm64` + `x86_64` binaries and runs
+  without root privileges or SIP relaxation.
+
+### Layer map
+
+Read-only inventory of the existing files by responsibility:
+
+- Engine and CLI (`Makefile` `SRC`): `src/main.c`, `src/smc.c`,
+  `src/battery.c`, `src/power.c`, `src/powerui.m`, `src/prefs.c`,
+  `src/session.c`, and `src/automation.c`.
+- Privileged installer helper (`Makefile` `HELPER_SRC`):
+  `src/app/install_helper.c`.
+- Headless CLI bridge and state: `src/app/CLIEngineBridge.swift` and
+  `src/app/BatteryMonitor.swift`.
+- Standalone menu bar and popover UI: `src/app/AppDelegate.swift`,
+  `src/app/GlassPopover.swift`, `src/app/PopoverTuning+Outline.swift`,
+  `src/app/PopoverTuning+Depth.swift`, `src/app/PopoverTuning+TopBar.swift`,
+  `src/app/BatteryDropdownView.swift`, `src/app/BatteryPillIcon.swift`, and
+  `src/app/ByperIntents.swift`.
+
+### Shared contracts and side effects
+
+- `byper json` emits the exact 22 keys listed in
+  [tools/json-fields.txt](../tools/json-fields.txt), and `byper json power`
+  (or `rails`) emits the power rails breakdown.
+- CLI and app share the `com.gefaass.byper` `byp_*` preference keys listed in
+  [Shared settings](#shared-settings) above.
+- Runtime files live under `/tmp/byp_*`: `/tmp/byp.state`,
+  `/tmp/byp_lldb.lock` (never unlink it while synchronizing; `flock()` releases
+  automatically on close), `/tmp/byp_cmd_<pid>_<time>.lldb`,
+  `/tmp/byp_lldb_debug.log`, `/tmp/byp_caffeine.<uid>.pid`,
+  `/tmp/byp_app_caffeine.<uid>`, `/tmp/byp_auto_run.<uid>.pid`, and
+  `/tmp/byp_auto_run.<uid>.lock`.
+- `pmset -a disablesleep` is tracked with `byp_lid_sleep_owned` so only flags
+  written by `byper` are cleared again.
+- Quit and shutdown cleanup invariants: `saveStateAndQuit()` in
+  `src/app/BatteryMonitor.swift` preserves quit handoff state, and
+  `applicationWillTerminate(_:)` stops the `caffeinate` child via
+  `stopCaffeineForTermination()`, clears owned `SleepDisabled` via
+  `CLIEngineBridge.setLidSleep(armed: false)` (matching `byper lid off`), and
+  releases active bypass or slow-charge holds when opted in.
+
+### Open decisions
+
+The following integration choices are intentionally undecided:
+
+- Consumption method: vendored source, git submodule, prebuilt CLI or app
+  wrapper, or co-installed companion app.
+- UI hosting: keeping the standalone status-item pill and popover versus hosting
+  inside a `pathp` `NSMenu`, standalone window, or `AppModule`.
+- Handling `arm64`-only, SUID, and SIP requirements inside a universal non-root
+  host (gating, hiding, or install flow).
+- Preference domain (keeping `com.gefaass.byper` versus migrating or
+  namespacing keys) and whether `byper` keeps shipping standalone releases and
+  the Homebrew cask alongside `pathp`.

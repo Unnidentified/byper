@@ -332,24 +332,6 @@ struct BatteryDropdownView: View {
                         // Sits on glass, so it needs its own contrast floor: the
                         // shell picks up the wallpaper behind it.
                         .shadow(color: Color.black.opacity(0.35), radius: 1.5, x: 0, y: 0.5)
-                        
-                    Spacer(minLength: 4)
-                    
-                    Button(action: {
-                        // Quit = disable the app's effects now, remember them for
-                        // the next launch: mark bypass state, resume charging,
-                        // then terminate (init re-engages if it was active).
-                        monitor.saveStateAndQuit()
-                    }) {
-                        Image(systemName: "power")
-                            .font(.system(size: 10, weight: .bold))
-                            // Sits on glass, so it takes the same contrast floor
-                            // as the percentage instead of the dimmer secondary.
-                            .foregroundColor(Color.white.opacity(0.8))
-                            .shadow(color: Color.black.opacity(0.35), radius: 1.5, x: 0, y: 0.5)
-                            .contentShape(Rectangle())
-                    }
-                    .buttonStyle(.plain)
                 }
             }
             // The line's top sits topBarTopInset below the shell body's top
@@ -984,6 +966,28 @@ struct BatteryDropdownView: View {
             monitor.renamingPreset = nil
         }
         .padding(PopoverTuning.contentPadding)
+        .overlay(
+            Button(action: {
+                // Quit = disable the app's effects now, remember them for
+                // the next launch: mark bypass state, resume charging,
+                // then terminate (init re-engages if it was active).
+                monitor.saveStateAndQuit()
+            }) {
+                Image(systemName: "power")
+                    .font(.system(size: PopoverTuning.powerIconSize,
+                                  weight: PopoverTuning.powerIconWeight))
+                    // Sits on glass, so it takes the same contrast floor
+                    // as the percentage instead of the dimmer secondary.
+                    .foregroundColor(Color.white.opacity(0.8))
+                    .shadow(color: Color.black.opacity(0.35), radius: 1.5, x: 0, y: 0.5)
+                    .offset(y: -0.5)
+                    .frame(width: PopoverTuning.powerCornerSize,
+                           height: PopoverTuning.powerCornerSize)
+                    .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain),
+            alignment: .topTrailing
+        )
         .frame(width: PopoverTuning.shellWidth)
         .fixedSize(horizontal: true, vertical: false)
     }

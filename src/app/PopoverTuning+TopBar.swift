@@ -25,11 +25,18 @@ extension PopoverTuning {
         contentPadding + topBarLineOffset - topBarTopInset
     }
 
-    // Extra inset on the row's trailing edge. The top-right corner is nearly
-    // square now, so the power icon needs more air than the card's right edge
-    // gives it: the glyph's ink lands topBarTrailingInset points further in,
-    // which puts it 14 pt clear of the shell's right edge.
-    static let topBarTrailingInset: CGFloat = 2
+    // Size of the square top-right corner pocket where the power button sits
+    // centered (measured from shell body top edge to inner card top edge).
+    static let powerCornerSize: CGFloat = 20.5
+
+    // Power icon size and weight tuned so both its rendered height (18 px / 9 pt
+    // at 2x Retina) and stroke thickness match the bold percentage digits.
+    static let powerIconSize: CGFloat = 8.2
+    static let powerIconWeight: Font.Weight = .black
+
+    // Trailing inset on the top bar so the percentage keeps the original ~13.5 pt
+    // visual gap from the power icon without shifting the card or master slider.
+    static let topBarTrailingInset: CGFloat = 17
 
     // MARK: - Progress line tail
 
