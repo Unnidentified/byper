@@ -40,6 +40,23 @@ static void runner_lock_path(char *out, size_t size) {
     snprintf(out, size, "/tmp/byp_auto_run.%d.lock", (int)prefs_user_uid());
 }
 
+static void gui_lock_path(char *out, size_t size) {
+    snprintf(out, size, "/tmp/byp_gui.%d.lock", (int)prefs_user_uid());
+}
+
+static bool gui_lock_active(void) {
+    char lock_path[128];
+    gui_lock_path(lock_path, sizeof(lock_path));
+    int fd = open(lock_path, O_RDONLY | O_NOFOLLOW | O_CLOEXEC);
+    if (fd < 0) return false;
+    bool locked = (flock(fd, LOCK_SH | LOCK_NB) != 0 && (errno == EWOULDBLOCK || errno == EAGAIN));
+    if (!locked) {
+        flock(fd, LOCK_UN);
+    }
+    close(fd);
+    return locked;
+}
+
 bool automation_hold_active(const BatteryInfo *info) {
     if (!info || !info->acAttached) return false;
     if (info->isCharging) return false;
@@ -57,6 +74,7 @@ static bool path_is_app(const char *path) {
 }
 
 bool automation_app_running(void) {
+    if (gui_lock_active()) return true;
     int capacity = 1024;
     pid_t *pids = NULL;
     int count = 0;
