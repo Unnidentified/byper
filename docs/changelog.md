@@ -4,6 +4,25 @@ What changed in each release of byper, newest first.
 
 Starting after `v3.2.4`, versions use plain dotted numbers with no `v` prefix (for example `3.2.5`, not `v3.2.5`), and each entry is written in the release description template from [releasing.md](releasing.md): `#### app:` changes first, optional centered visual table in `assets/releases/<version>/` when there are visual changes, then the full `#### repo:` PR list and compare link. `scripts/extract-changelog.py` pulls the matching `## <version>` section directly into the GitHub Release body so the changelog and release notes never drift apart. Historical releases `v3.2.4` and earlier keep their original `v` tags untouched.
 
+## 3.2.6-beta.1
+
+#### app:
+- Switched the popover host to a native `.transient` `NSPopover` so the menu bar selection pill matches macOS across light and dark wallpapers, while hiding `NSPopoverFrame`'s stock chrome to keep the custom Liquid Glass shell ([#78](https://github.com/Unnidentified/byper/pull/78))
+- Made both the outer shell and inner card top-right corners completely sharp (`0` radius), matched the outer bottom-right corner radius to the inner card (`15`), and centered a bold height-matched power button in the top-right corner `14pt` clear of the percentage ([#78](https://github.com/Unnidentified/byper/pull/78))
+- Fixed popover vertical bounce when expanding and collapsing sections by disabling `NSHostingController` auto-sizing, removing staggered `refit()` timers, and driving resize and top-edge pinning synchronously from `PopoverSizeKey` ([#78](https://github.com/Unnidentified/byper/pull/78))
+- Fixed clicks on the bottom third of the status-item pill (`y=22..32`) and same-click `.transient` close-then-reopen flicker on the menu bar icon ([#78](https://github.com/Unnidentified/byper/pull/78))
+
+</br>
+
+| Dark menu bar | Light menu bar |
+| :---: | :---: |
+| <img src="https://raw.githubusercontent.com/Unnidentified/byper/main/assets/releases/3.2.6-beta.1/popover-dark.png" width="320" alt="byper popover open on a dark wallpaper" /> | <img src="https://raw.githubusercontent.com/Unnidentified/byper/main/assets/releases/3.2.6-beta.1/popover-light.png" width="320" alt="byper popover open on a light wallpaper" /> |
+
+#### repo:
+* fix: use native popover with sharp corner and locked resize by @Unnidentified in [#78](https://github.com/Unnidentified/byper/pull/78)
+
+> Full Changelog: [3.2.5...3.2.6-beta.1](https://github.com/Unnidentified/byper/compare/3.2.5...3.2.6-beta.1)
+
 ## 3.2.5
 
 #### app:
