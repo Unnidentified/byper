@@ -1071,7 +1071,7 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--scale", type=float, default=2.0, help="Backing scale factor (default: 2.0)")
     p.add_argument("--shell-rect", help="Explicit shell rect in px: x,y,w,h (auto-detected if omitted)")
     p.add_argument("--notch-x", type=float, help="Explicit notch tip X in px (auto-detected if omitted)")
-    p.add_argument("--shell-width", type=float, default=244.0, help="Shell width in pt (default: 244)")
+    p.add_argument("--shell-width", type=float, default=None, help="Shell width in pt (default: 231, or 244 with --legacy)")
     p.add_argument("--corner-r", type=float, default=26.0, help="Left corner radius in pt (default: 26)")
     p.add_argument("--top-right-r", type=float, default=1.0, help="Top-right corner radius in pt (default: 1)")
     p.add_argument("--bottom-right-r", type=float, default=15.0, help="Bottom-right corner radius in pt (default: 15)")
@@ -1109,6 +1109,10 @@ def main() -> int:
         args.top_right_r = 5.0
         args.bottom_right_r = 26.0
         args.br_style = "circular"
+        if args.shell_width is None:
+            args.shell_width = 244.0
+    elif args.shell_width is None:
+        args.shell_width = 231.0
 
     scale = args.scale
     color_chunks = extract_color_chunks(args.input)

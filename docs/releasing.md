@@ -119,7 +119,7 @@ Commands:
     --debug-zoom /tmp/zoom-before.png
   ```
 
-The script automatically enforces `max_border_alpha == 0.0` (so shadows never clip) and asserts that source `iCCP`, `cICP`, and `pHYs` chunks survive verbatim in the output PNG. Always inspect the `--debug-zoom` sheet on `#ffffff`, `#0d1117`, and checkerboard before committing. Useful overrides include `--target-pill-hex`, `--src-pill-rgb`, `--battery-state` (`auto`, `bypass`, `charging`, `low-power`, `low-battery`, `idle`), `--shell-rect x,y,w,h`, `--notch-x`, and `--pill-box x,y,w,h`.
+The script automatically enforces `max_border_alpha == 0.0` (so shadows never clip) and asserts that source `iCCP`, `cICP`, and `pHYs` chunks survive verbatim in the output PNG. `--shell-width` defaults to `231` (`244` with `--legacy`). Always inspect the `--debug-zoom` sheet on `#ffffff`, `#0d1117`, and checkerboard before committing. Useful overrides include `--target-pill-hex`, `--src-pill-rgb`, `--battery-state` (`auto`, `bypass`, `charging`, `low-power`, `low-battery`, `idle`), `--shell-rect x,y,w,h`, `--notch-x`, and `--pill-box x,y,w,h`.
 
 ## Release notes template
 

@@ -12,14 +12,20 @@ Starting after `v3.2.4`, versions use plain dotted numbers with no `v` prefix (f
 - Fixed popover vertical bounce when expanding and collapsing sections by disabling `NSHostingController` auto-sizing, removing staggered `refit()` timers, and driving resize and top-edge pinning synchronously from `PopoverSizeKey` ([#78](https://github.com/Unnidentified/byper/pull/78))
 - Fixed clicks on the bottom third of the status-item pill (`y=22..32`) and same-click `.transient` close-then-reopen flicker on the menu bar icon ([#78](https://github.com/Unnidentified/byper/pull/78))
 - Fixed the thermal graph freezing for a split second before closing on a second click of the menu bar battery icon ([#78](https://github.com/Unnidentified/byper/pull/78))
+- Narrowed the popover shell to `231 pt` with a `26 pt` master slider rail, equal `8 pt` side gaps, and a concentric `18 pt` knob (`4 pt` from the cap and sides), keeping the `178 pt` card untouched and the progress line inset at `11 pt` to stay clear of the top-left corner curve; updated `3.2.6` same day with rebuilt installers and refreshed `after` showcase ([#83](https://github.com/Unnidentified/byper/pull/83))
 
 </br>
 
 | Before (`3.2.5`) | After (`3.2.6`) |
 | :---: | :---: |
-| <img src="https://raw.githubusercontent.com/Unnidentified/byper/main/assets/releases/3.2.6/popover-before.png" width="320" alt="Background-free cutout of the byper 3.2.5 popover with the old narrower pill, 5 pt top-right corner, 26 pt bottom-right corner, and smaller power icon" /> | <img src="https://raw.githubusercontent.com/Unnidentified/byper/main/assets/releases/3.2.6/popover-after.png" width="320" alt="Background-free cutout of the byper 3.2.6 popover with the native selection pill, 1 pt top-right corner, 15 pt bottom-right corner, and bold height-matched power icon" /> |
+| <img src="https://raw.githubusercontent.com/Unnidentified/byper/main/assets/releases/3.2.6/popover-before.png" width="320" alt="Background-free cutout of the byper 3.2.5 popover with the old narrower pill, 5 pt top-right corner, 26 pt bottom-right corner, and smaller power icon" /> | <img src="https://raw.githubusercontent.com/Unnidentified/byper/main/assets/releases/3.2.6/popover-after.png" width="320" alt="Background-free cutout of the byper 3.2.6 popover with the native selection pill, 26 pt rail, equal 8 pt side gaps, concentric 18 pt knob, 1 pt top-right corner, 15 pt bottom-right corner, and bold height-matched power icon" /> |
 
 #### repo:
+* feat: narrow popover rail and equalize side gaps by @Unnidentified in [#83](https://github.com/Unnidentified/byper/pull/83)
+* docs: add cutout tooling and refresh ui showcase by @Unnidentified in [#82](https://github.com/Unnidentified/byper/pull/82)
+* docs: use PR titles and commits in repo release notes by @Unnidentified in [#81](https://github.com/Unnidentified/byper/pull/81)
+* docs: duplicate app entries into repo release notes by @Unnidentified in [#80](https://github.com/Unnidentified/byper/pull/80)
+* chore: bump the cask to 3.2.6 by @Unnidentified in [#79](https://github.com/Unnidentified/byper/pull/79)
 * fix: use native popover, align corners, and lock resize by @Unnidentified in [#78](https://github.com/Unnidentified/byper/pull/78)
 * Restore license heading in README by @Unnidentified in [c87b1ee](https://github.com/Unnidentified/byper/commit/c87b1ee)
 * Update some content layouts in the README by @Unnidentified in [40428d8](https://github.com/Unnidentified/byper/commit/40428d8)

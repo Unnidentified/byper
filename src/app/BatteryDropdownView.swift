@@ -340,11 +340,15 @@ struct BatteryDropdownView: View {
             // the column shrinks by the same amount, which keeps the gap down
             // to the card and the rail.
             .padding(.top, -PopoverTuning.topBarPullUp)
+            // Keep the progress line's left end at contentPadding (11 pt) so it
+            // stays >= 2 pt inside the r=26 top-left corner arc even though the
+            // main column's leading padding dropped to railGap (8 pt).
+            .padding(.leading, PopoverTuning.contentPadding - PopoverTuning.railGap)
             .padding(.trailing, PopoverTuning.topBarTrailingInset)
 
-            HStack(alignment: .top, spacing: 12) {
+            HStack(alignment: .top, spacing: PopoverTuning.railGap) {
                 MasterPowerSwitch(monitor: monitor)
-                    .frame(width: 32)
+                    .frame(width: PopoverTuning.railWidth)
 
                 VStack(alignment: .leading, spacing: 4) {
                 // 24-Hour 3D Glowing Thermal Dissipation Curve (Zero Background CPU)
@@ -965,7 +969,12 @@ struct BatteryDropdownView: View {
             // Clicking any non-interactive area cancels an open rename editor
             monitor.renamingPreset = nil
         }
-        .padding(PopoverTuning.contentPadding)
+        .padding(EdgeInsets(
+            top: PopoverTuning.contentPadding,
+            leading: PopoverTuning.railGap,
+            bottom: PopoverTuning.contentPadding,
+            trailing: PopoverTuning.contentPadding
+        ))
         .overlay(
             Button(action: {
                 // Quit = disable the app's effects now, remember them for
@@ -1084,7 +1093,7 @@ struct MasterPowerSwitch: View {
 
     var body: some View {
         GeometryReader { geo in
-        let knob: CGFloat = 20
+        let knob: CGFloat = PopoverTuning.railKnobSize
         // The rail lives entirely inside this column. The column's top is the
         // card's top edge, so the rail is already flush with the card without
         // any negative inset. Pushing it above the column put the capsule cap
@@ -1138,14 +1147,14 @@ struct MasterPowerSwitch: View {
                 .onChanged { g in
                     monitor.isDraggingMaster = true
                     guard !monitor.isTransitioning else { return }
-                    let travel = max(1, railHeight - 28)
-                    let frac = 1 - min(max((g.location.y - topInset - 14) / travel, 0), 1)
+                    let travel = max(1, railHeight - (knob + 8))
+                    let frac = 1 - min(max((g.location.y - topInset - (knob / 2 + 4)) / travel, 0), 1)
                     monitor.setMasterLevel(frac > 0.9 ? 1 : frac)
                   }
                   .onEnded { g in
                       guard !monitor.isTransitioning else { monitor.finishMasterDrag(); return }
-                      let travel = max(1, railHeight - 28)
-                    let frac = 1 - min(max((g.location.y - topInset - 14) / travel, 0), 1)
+                      let travel = max(1, railHeight - (knob + 8))
+                    let frac = 1 - min(max((g.location.y - topInset - (knob / 2 + 4)) / travel, 0), 1)
                     monitor.setMasterLevel(frac >= 0.9 ? 1 : (frac <= 0.1 ? 0 : frac))
                       monitor.finishMasterDrag()
                   }
