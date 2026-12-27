@@ -94,6 +94,8 @@ Every release description lives in [changelog.md](changelog.md) under `## <versi
 | <img src="https://raw.githubusercontent.com/Unnidentified/byper/main/assets/releases/<version>/<name>.png" width="320" alt="<what it shows>" /> | <img src="https://raw.githubusercontent.com/Unnidentified/byper/main/assets/releases/<version>/<name>.png" width="320" alt="<what it shows>" /> |
 
 #### repo:
+- <user-visible change, duplicated from `#### app:`> ([#<PR>](https://github.com/Unnidentified/byper/pull/<PR>))
+
 * <PR title> by @Unnidentified in [#<PR>](https://github.com/Unnidentified/byper/pull/<PR>)
 
 > Full Changelog: [<previous>...<version>](https://github.com/Unnidentified/byper/compare/<previous>...<version>)
@@ -101,7 +103,7 @@ Every release description lives in [changelog.md](changelog.md) under `## <versi
 
 - `#### app:` lists only user-visible app and CLI features, fixes, and behaviour changes in plain words, each linked to its PR. Leave out pure repo housekeeping.
 - Include `</br>` and the centered two-column screenshot table only when the release has visual changes; omit both when there is nothing visual to show. All release screenshot files live in `assets/releases/<version>/` with lowercase filenames.
-- `#### repo:` lists every merged PR in the release (docs, chore, ci, refactor, and test included) as `* <PR title> by @Unnidentified in [#<PR>](https://github.com/Unnidentified/byper/pull/<PR>)`.
+- `#### repo:` duplicates the `#### app:` bullet list first, then lists every merged PR and commit in the release (docs, chore, ci, refactor, and test included) as `* <PR title> by @Unnidentified in [#<PR>](https://github.com/Unnidentified/byper/pull/<PR>)`.
 - End with `> Full Changelog: [<previous>...<version>](https://github.com/Unnidentified/byper/compare/<previous>...<version>)`.
 - No em dashes, no en dashes, and no emoji anywhere.
 
