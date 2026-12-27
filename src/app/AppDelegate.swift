@@ -19,7 +19,7 @@ struct ByperApp: App {
 
 final class AppDelegate: NSObject, NSApplicationDelegate {
     var statusItem: NSStatusItem!
-    var popoverPanel: PopoverPanelController!
+    var popover: PopoverController!
     var monitor = BatteryMonitor()
     private var cancellables = Set<AnyCancellable>()
     private var lastRenderKey: String = ""
@@ -87,7 +87,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             },
             onOpenSettings: { [weak self] in
                 guard let self = self else { return }
-                self.popoverPanel.close()
+                self.popover.close()
                 DispatchQueue.global(qos: .userInitiated).async {
                     if let url = URL(string: "x-apple.systempreferences:com.apple.Battery-Settings.extension") {
                         NSWorkspace.shared.open(url)
@@ -115,15 +115,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             }
         )
         
-        // The shell is a borderless panel, not an NSPopover: the popover draws its
-        // own background and arrow, which would sit behind the glass and add a
-        // second notch. The panel is transparent and the SwiftUI shell owns the
-        // whole outline, notch included.
-        popoverPanel = PopoverPanelController { view }
-        popoverPanel.onShow = { [weak self] in
+        // Standard native NSPopover: AppKit owns the menu bar selection pill,
+        // mouseDown tracking, arrow placement, dismissal, and Liquid Glass chrome.
+        popover = PopoverController { view }
+        popover.onShow = { [weak self] in
             self?.monitor.startActivePolling()
         }
-        popoverPanel.onClose = { [weak self] in
+        popover.onClose = { [weak self] in
             guard let self = self else { return }
             self.monitor.stopActivePolling()
             // Drop any in-progress preset rename so reopening starts clean
@@ -133,8 +131,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
         if let button = statusItem.button {
             updateButton(button)
+            button.imagePosition = .imageOnly
             button.action = #selector(togglePopover(_:))
             button.target = self
+            button.sendAction(on: [.leftMouseDown, .rightMouseDown])
 
             // Observe the status window's effective appearance rather than the
             // button's: the button thrashes through plain Aqua/DarkAqua dozens
@@ -142,7 +142,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             // wallpaper change between VibrantLight and VibrantDark.
             let initial = (button.window?.effectiveAppearance ?? button.effectiveAppearance).name
             lastMenuBarAppearance = initial
-            popoverPanel.menuBarIsDark = (initial == .vibrantDark || initial == .darkAqua)
             if let window = button.window {
                 appearanceObservation = window.observe(\.effectiveAppearance, options: [.new]) { [weak self] _, change in
                     guard let self = self, let name = change.newValue?.name else { return }
@@ -167,66 +166,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
                 self.updateButton(button)
             }
             .store(in: &cancellables)
-
-        // Instant panel frame snap when dropdown menus expand/collapse (locked to the shell width).
-        // showLoggerInfo (Logger "i" description) and isCaffeineMenuExpanded also change the
-        // content height. Without them the panel keeps its expanded height on collapse.
-        // isCaffeineAppPickerExpanded is the per-app caffeinate list: it is a second
-        // expandable block inside the caffeinate row, so it needs its own entry here.
-        Publishers.Merge4(
-            monitor.$isBypassMenuExpanded,
-            monitor.$isAppPickerExpanded,
-            monitor.$isThresholdMenuExpanded,
-            monitor.$isCaffeineMenuExpanded
-        )
-        .merge(with: monitor.$showLoggerInfo)
-        .merge(with: monitor.$isSlowChargeMenuExpanded)
-        .merge(with: monitor.$isBypassOptionsExpanded)
-        .merge(with: monitor.$isCaffeineAppPickerExpanded)
-        .merge(with: monitor.$isAppPickerSubmenuExpanded)
-            .receive(on: DispatchQueue.main)
-            .sink { [weak self] _ in
-                guard let self = self else { return }
-                self.popoverPanel.refit()
-                // Re-fit once SwiftUI commits the layout change so the expanded picker is never clipped
-                DispatchQueue.main.asyncAfter(deadline: .now() + 0.05) { [weak self] in
-                    self?.popoverPanel.refit()
-                }
-                DispatchQueue.main.asyncAfter(deadline: .now() + 0.30) { [weak self] in
-                    self?.popoverPanel.refit()
-                }
-            }
-            .store(in: &cancellables)
-
-        // The row summaries collapse while their set is empty, so the panel
-        // height changes on the first check and on the last uncheck. Those are
-        // not expandable flags, so they get their own refit trigger. The mask
-        // only changes when a row's summary appears or disappears, never when a
-        // second item joins a non-empty set, so the row height stays stable.
-        Publishers.CombineLatest4(
-            monitor.$disableBypassOnQuit,
-            monitor.$autoLPMPerApp,
-            monitor.$autoHoldOnPlug,
-            monitor.$autoHoldAtLogin
-        )
-        .combineLatest(monitor.$autoHoldOnDisplay)
-        .map { first, display -> Int in
-            var mask = 0
-            if first.0 { mask |= 1 }
-            if first.1 { mask |= 2 }
-            if first.2 || first.3 || display { mask |= 4 }
-            return mask
-        }
-        .removeDuplicates()
-        .receive(on: DispatchQueue.main)
-        .sink { [weak self] _ in
-            guard let self = self else { return }
-            self.popoverPanel.refit()
-            DispatchQueue.main.asyncAfter(deadline: .now() + 0.05) { [weak self] in
-                self?.popoverPanel.refit()
-            }
-        }
-        .store(in: &cancellables)
 
         installGlobalHotkey()
     }
@@ -334,7 +273,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         guard name == .vibrantDark || name == .vibrantLight else { return }
         guard name != lastMenuBarAppearance else { return }
         lastMenuBarAppearance = name
-        popoverPanel.menuBarIsDark = (name == .vibrantDark)
         refreshIcon()
     }
 
@@ -393,12 +331,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         lastRenderKey = key
         cachedImage = img
         button.image = img
-        button.imagePosition = .imageLeft
+        button.imagePosition = .imageOnly
     }
 
     @objc func togglePopover(_ sender: AnyObject?) {
         guard let button = statusItem.button else { return }
         syncMenuBarAppearance(from: button)
-        popoverPanel.toggle(relativeTo: button)
+        popover.toggle(relativeTo: button)
     }
 }

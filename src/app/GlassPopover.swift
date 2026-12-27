@@ -2,9 +2,9 @@
 // GlassPopover.swift
 // Native macOS Battery Menu Bar Companion App
 //
-// The popover shell. A borderless panel hosts the SwiftUI content and draws the
-// shell as one notched outline: on macOS 26 and later that outline is Liquid
-// Glass, everywhere else it is the solid dark shell the app has always used.
+// The popover shell. A native NSPopover owns the menu bar selection pill,
+// click tracking, and transient dismissal, while its stock frame view is hidden
+// so the custom notched Liquid Glass shell renders cleanly inside it.
 //
 
 import AppKit
@@ -92,45 +92,15 @@ enum PopoverTuning {
     // How far in from each side the rim fades out before it reaches the edge.
     static let rimFadeInset: CGFloat = 0.16
 
-    // Status item selection pill. AppKit draws its own 46 x 24 pt press pill
-    // only while the button is tracking, and macOS 27 draws it even when cell
-    // highlighting is cleared. A subview inside the 42 pt status window gets
-    // clipped flat past 42 pt (causing the pill to jump 42 <-> 46 pt and dim
-    // on click), so the open-state pill lives in its own click-through window
-    // ordered below the status window at the exact measured 46 x 24 pt native
-    // frame: 1.5 pt left overhang, 2.5 pt right overhang relative to the 42 pt
-    // status window, 4.5 pt below the bar top (1 pt above/below the 22 pt button).
-    static let pillWidth: CGFloat = 46.0
-    static let pillHeight: CGFloat = 24.0
-    static let pillLeftOffsetFromWindow: CGFloat = -1.5
-    static let pillTopOffsetFromWindowTop: CGFloat = 4.5
-    // Measured on macOS 27.3 in sRGB against the native press pill and stock
-    // status items (Control Center, input menu, adbpull):
-    // - Pure black bar: AppKit press pill rendered (38, 38, 38) on (0, 0, 0),
-    //   which is sRGB white at 0.149 (adbpull rendered (35, 35, 35)).
-    // - Light bar: Control Center and input menu darken the bar by ~3 to 4%
-    //   over wallpaper texture; 4% sRGB black matches without turning heavy or
-    //   showing a bright sticker.
-    static let pillLightFillOpacity: CGFloat = 0.04
-    static let pillFillOpacity: CGFloat = 0.15
 
     // Fallback shell: macOS before 26, or Reduce Transparency.
     static let solidShell = Color(red: 0.11, green: 0.10, blue: 0.10)
 
-    // Panel placement
-    static let screenMargin: CGFloat = 8
-
-    // Close animation
-    static let closeDuration: Double = 0.13
-    static let closeDurationReduceMotion: Double = 0.10
 
     static var reduceTransparency: Bool {
         NSWorkspace.shared.accessibilityDisplayShouldReduceTransparency
     }
 
-    static var reduceMotion: Bool {
-        NSWorkspace.shared.accessibilityDisplayShouldReduceMotion
-    }
 }
 
 // MARK: - Notched outline
@@ -141,9 +111,10 @@ enum PopoverTuning {
 
 struct NotchedRoundedRect: Shape, Animatable {
     var cornerRadius: CGFloat = PopoverTuning.cornerRadius
-    // Almost square, so the top-right corner does not read as a second body
-    // corner. Continuous rather than circular: see the corner code below.
+    // Completely sharp (0 radius) so the top-right corner has no rounding.
     var topRightRadius: CGFloat = PopoverTuning.topRightCornerRadius
+    // Matches the inner card's bottom-right corner radius.
+    var bottomRightRadius: CGFloat = PopoverTuning.bottomRightCornerRadius
     var notchCenterX: CGFloat = PopoverTuning.shellWidth / 2
 
     var animatableData: CGFloat {
@@ -161,6 +132,7 @@ struct NotchedRoundedRect: Shape, Animatable {
         let right = rect.maxX
         let r = max(0, min(cornerRadius, min(rect.width, bottom - top) / 2))
         let tr = max(0, min(topRightRadius, min(rect.width, bottom - top) / 2))
+        let br = max(0, min(bottomRightRadius, min(rect.width, bottom - top) / 2))
 
         // Notch proportions. The base is where the flank lines meet the top
         // edge; the shoulder fillets start a little further out, so the flat
@@ -251,18 +223,27 @@ struct NotchedRoundedRect: Shape, Animatable {
 
         // Top edge, on to the top-right corner.
         p.addLine(to: CGPoint(x: right - lead, y: top))
-        p.addCurve(to: CGPoint(x: right - diag, y: top + diag),
-                   control1: CGPoint(x: right - lead + ctrl, y: top),
-                   control2: CGPoint(x: right - 2 * diag, y: top))
-        p.addCurve(to: CGPoint(x: right, y: top + lead),
-                   control1: CGPoint(x: right, y: top + 2 * diag),
-                   control2: CGPoint(x: right, y: top + lead - ctrl))
+        if tr > 0 {
+            p.addCurve(to: CGPoint(x: right - diag, y: top + diag),
+                       control1: CGPoint(x: right - lead + ctrl, y: top),
+                       control2: CGPoint(x: right - 2 * diag, y: top))
+            p.addCurve(to: CGPoint(x: right, y: top + lead),
+                       control1: CGPoint(x: right, y: top + 2 * diag),
+                       control2: CGPoint(x: right, y: top + lead - ctrl))
+        }
 
-        // Right side, bottom-right corner.
-        p.addLine(to: CGPoint(x: right, y: bottom - r))
-        p.addCurve(to: CGPoint(x: right - r, y: bottom),
-                   control1: CGPoint(x: right, y: bottom - r + k * r),
-                   control2: CGPoint(x: right - r + k * r, y: bottom))
+        // Right side, bottom-right corner (continuous curve matching the inner
+        // card's bottom-right corner).
+        let brLead = min(br * 1.5, (bottom - top) / 2)
+        let brDiag = brLead / 6
+        let brCtrl = (brLead - 2 * brDiag) / 2
+        p.addLine(to: CGPoint(x: right, y: bottom - brLead))
+        p.addCurve(to: CGPoint(x: right - brDiag, y: bottom - brDiag),
+                   control1: CGPoint(x: right, y: bottom - brLead + brCtrl),
+                   control2: CGPoint(x: right, y: bottom - 2 * brDiag))
+        p.addCurve(to: CGPoint(x: right - brLead, y: bottom),
+                   control1: CGPoint(x: right - 2 * brDiag, y: bottom),
+                   control2: CGPoint(x: right - brLead + brCtrl, y: bottom))
 
         // Bottom edge, bottom-left corner.
         p.addLine(to: CGPoint(x: left + r, y: bottom))
@@ -300,18 +281,20 @@ struct GlassShell<Content: View>: View {
     }
 
     var body: some View {
-        ZStack(alignment: .top) {
-            shell
-            content
-                // The body's top edge sits the caret's height below the panel
-                // top, so the content starts there. It used to read notchHeight,
-                // which stopped matching the path once the caret grew.
-                .padding(.top, PopoverTuning.notchCaretHeight)
-        }
-        // The panel is non-opaque, so the whole notched outline has to be a hit
-        // target. Without this, clicks on the glass between controls fall
-        // through to whatever is behind the window.
-        .contentShape(shape)
+        content
+            // The body's top edge sits the caret's height below the panel
+            // top, so the content starts there. It used to read notchHeight,
+            // which stopped matching the path once the caret grew.
+            .padding(.top, PopoverTuning.notchCaretHeight)
+            .fixedSize(horizontal: false, vertical: true)
+            .frame(width: PopoverTuning.shellWidth)
+            // Keep the greedy Color.clear glass background inside .background
+            // so it always hugs content instead of inflating the popover window.
+            .background(shell)
+            // The panel is non-opaque, so the whole notched outline has to be a
+            // hit target. Without this, clicks on the glass between controls
+            // fall through to whatever is behind the window.
+            .contentShape(shape)
     }
 
     @ViewBuilder
@@ -319,11 +302,6 @@ struct GlassShell<Content: View>: View {
         if #available(macOS 26.0, *), !PopoverTuning.reduceTransparency {
             Color.clear
                 .glassEffect(.regular.tint(PopoverTuning.glassTint), in: shape)
-                // The glass paints its backdrop over the whole view bounds and
-                // the `in:` shape only clips the tint, so the window frame shows
-                // through as a flat rectangle with square corners around the
-                // rounded shell. Clipping the layer stack to the same outline
-                // removes it.
                 .clipShape(shape)
         } else {
             shape.fill(PopoverTuning.solidShell)
@@ -349,6 +327,11 @@ private struct PopoverSizeKey: PreferenceKey {
     }
 }
 
+// Extra transparent gutter inside NSPopover so macOS 26's _NSPopoverWindow
+// corner clip never shaves off the sharp 0-radius outer top-right corner.
+private let popoverGutterX: CGFloat = 18
+private let popoverGutterTop: CGFloat = 6
+
 struct PopoverRoot<Content: View>: View {
     @ObservedObject var anchor: PopoverAnchor
     var content: Content
@@ -357,6 +340,8 @@ struct PopoverRoot<Content: View>: View {
         GlassShell(notchCenterX: anchor.notchCenterX) {
             content
         }
+        .padding(.horizontal, popoverGutterX)
+        .padding(.top, popoverGutterTop)
         .background(
             GeometryReader { g in
                 Color.clear.preference(key: PopoverSizeKey.self, value: g.size)
@@ -373,9 +358,110 @@ struct PopoverRoot<Content: View>: View {
 // light on the bottom lip, nothing on the outside. Kept as its own modifier so
 // the view that uses it stays inside the type checker's budget.
 
+/// Per-corner continuous rounded rectangle for macOS 11+ (UnevenRoundedRectangle
+/// requires macOS 14). Uses the same 1.5-radius continuous cubic profile as
+/// NotchedRoundedRect so the inner card's top-right corner matches the shell's.
+struct CardRoundedRect: InsettableShape {
+    var topLeft: CGFloat
+    var topRight: CGFloat
+    var bottomRight: CGFloat
+    var bottomLeft: CGFloat
+    var insetAmount: CGFloat = 0
+
+    func inset(by amount: CGFloat) -> CardRoundedRect {
+        var copy = self
+        copy.insetAmount += amount
+        return copy
+    }
+
+    func path(in rect: CGRect) -> Path {
+        let box = rect.insetBy(dx: insetAmount, dy: insetAmount)
+        guard box.width > 0, box.height > 0 else { return Path() }
+
+        let limit = min(box.width, box.height) / 2
+        func clampLead(_ raw: CGFloat) -> CGFloat {
+            let r = max(0, raw - insetAmount)
+            return min(r * 1.5, limit)
+        }
+
+        let tl = clampLead(topLeft)
+        let tr = clampLead(topRight)
+        let br = clampLead(bottomRight)
+        let bl = clampLead(bottomLeft)
+
+        let left = box.minX
+        let right = box.maxX
+        let top = box.minY
+        let bottom = box.maxY
+
+        var p = Path()
+        p.move(to: CGPoint(x: left + tl, y: top))
+
+        // Top edge -> top-right corner
+        p.addLine(to: CGPoint(x: right - tr, y: top))
+        if tr > 0 {
+            let d = tr / 6
+            let c = (tr - 2 * d) / 2
+            p.addCurve(to: CGPoint(x: right - d, y: top + d),
+                       control1: CGPoint(x: right - tr + c, y: top),
+                       control2: CGPoint(x: right - 2 * d, y: top))
+            p.addCurve(to: CGPoint(x: right, y: top + tr),
+                       control1: CGPoint(x: right, y: top + 2 * d),
+                       control2: CGPoint(x: right, y: top + tr - c))
+        }
+
+        // Right edge -> bottom-right corner
+        p.addLine(to: CGPoint(x: right, y: bottom - br))
+        if br > 0 {
+            let d = br / 6
+            let c = (br - 2 * d) / 2
+            p.addCurve(to: CGPoint(x: right - d, y: bottom - d),
+                       control1: CGPoint(x: right, y: bottom - br + c),
+                       control2: CGPoint(x: right, y: bottom - 2 * d))
+            p.addCurve(to: CGPoint(x: right - br, y: bottom),
+                       control1: CGPoint(x: right - 2 * d, y: bottom),
+                       control2: CGPoint(x: right - br + c, y: bottom))
+        }
+
+        // Bottom edge -> bottom-left corner
+        p.addLine(to: CGPoint(x: left + bl, y: bottom))
+        if bl > 0 {
+            let d = bl / 6
+            let c = (bl - 2 * d) / 2
+            p.addCurve(to: CGPoint(x: left + d, y: bottom - d),
+                       control1: CGPoint(x: left + bl - c, y: bottom),
+                       control2: CGPoint(x: left + 2 * d, y: bottom))
+            p.addCurve(to: CGPoint(x: left, y: bottom - bl),
+                       control1: CGPoint(x: left, y: bottom - 2 * d),
+                       control2: CGPoint(x: left, y: bottom - bl + c))
+        }
+
+        // Left edge -> top-left corner
+        p.addLine(to: CGPoint(x: left, y: top + tl))
+        if tl > 0 {
+            let d = tl / 6
+            let c = (tl - 2 * d) / 2
+            p.addCurve(to: CGPoint(x: left + d, y: top + d),
+                       control1: CGPoint(x: left, y: top + tl - c),
+                       control2: CGPoint(x: left, y: top + 2 * d))
+            p.addCurve(to: CGPoint(x: left + tl, y: top),
+                       control1: CGPoint(x: left + 2 * d, y: top),
+                       control2: CGPoint(x: left + tl - c, y: top))
+        }
+
+        p.closeSubpath()
+        return p
+    }
+}
+
 struct SunkenCard: ViewModifier {
-    private var shape: RoundedRectangle {
-        RoundedRectangle(cornerRadius: PopoverTuning.cardCornerRadius, style: .continuous)
+    private var shape: CardRoundedRect {
+        CardRoundedRect(
+            topLeft: PopoverTuning.cardCornerRadius,
+            topRight: PopoverTuning.topRightCornerRadius,
+            bottomRight: PopoverTuning.cardCornerRadius,
+            bottomLeft: PopoverTuning.cardCornerRadius
+        )
     }
 
     /// Inner shadow without `.shadow(.inner:)`, which needs macOS 13 and this
@@ -391,12 +477,8 @@ struct SunkenCard: ViewModifier {
         GeometryReader { g in
             let rect = CGRect(origin: .zero, size: g.size)
             let r = PopoverTuning.innerShadowRadius
-            let outer = RoundedRectangle(cornerRadius: PopoverTuning.cardCornerRadius,
-                                         style: .continuous)
-                .path(in: rect)
-            let inner = RoundedRectangle(cornerRadius: max(0, PopoverTuning.cardCornerRadius - r),
-                                         style: .continuous)
-                .path(in: rect.insetBy(dx: r, dy: r))
+            let outer = shape.path(in: rect)
+            let inner = shape.inset(by: r).path(in: rect)
             var ring = Path()
             ring.addPath(outer)
             ring.addPath(inner)
@@ -485,136 +567,18 @@ extension View {
     func sunkenCard() -> some View { modifier(SunkenCard()) }
 }
 
-// MARK: - Status item pill
-//
-// The selection pill behind the menu bar icon. AppKit draws its own only while
-// the button is tracking, and neither `highlight(_:)` nor `state = .on` makes it
-// persist, so the open state gets one of ours. It lives in the item's container
-// view, behind the button, and overhangs it by the same amount the system pill
-// does. It never takes clicks: the overhang reaches into the neighbouring items.
-
-final class StatusPillView: NSView {
-    /// True when the menu bar is dark, so its ink is light. It is set from the
-    /// same vibrant-only signal the icon uses. The old pill filled with
-    /// NSColor.labelColor inside draw(_:), which resolves against this view's
-    /// own effective appearance, and that value passes through plain Aqua on
-    /// every click of the status item. One draw in that window paints black at
-    /// 10% on a dark bar, which reads as a flicker.
-    var barIsDark: Bool = true {
-        didSet {
-            if oldValue != barIsDark {
-                applyAppearance()
-                needsDisplay = true
-            }
-        }
-    }
-
-    override init(frame frameRect: NSRect) {
-        super.init(frame: frameRect)
-        wantsLayer = true
-    }
-
-    required init?(coder: NSCoder) { fatalError("init(coder:) is not supported") }
-
-    override func hitTest(_ point: NSPoint) -> NSView? { nil }
-
-    override var wantsUpdateLayer: Bool { true }
-
-    private func applyAppearance() {
-        let color: NSColor = barIsDark
-            ? NSColor(srgbRed: 1, green: 1, blue: 1, alpha: PopoverTuning.pillFillOpacity)
-            : NSColor(srgbRed: 0, green: 0, blue: 0, alpha: PopoverTuning.pillLightFillOpacity)
-        CATransaction.begin()
-        CATransaction.setDisableActions(true)
-        layer?.backgroundColor = color.cgColor
-        layer?.cornerRadius = bounds.height / 2
-        CATransaction.commit()
-    }
-
-    override func updateLayer() {
-        applyAppearance()
-    }
-
-    override func layout() {
-        super.layout()
-        needsDisplay = true
-    }
-}
-
-// MARK: - Panel
-
-final class PopoverPanel: NSPanel {
-    var onCancel: (() -> Void)?
-
-    init() {
-        super.init(
-            contentRect: NSRect(x: 0, y: 0, width: PopoverTuning.shellWidth, height: 320),
-            styleMask: [.borderless, .nonactivatingPanel],
-            backing: .buffered,
-            defer: false
-        )
-        isOpaque = false
-        backgroundColor = .clear
-        // The window shadow is derived from the window's alpha channel. A glass
-        // shell is only partly opaque, so AppKit falls back to a rectangular
-        // mask and paints a hard square behind the rounded corners (visible at
-        // the bottom left). invalidateShadow() does not correct it, so the
-        // shadow is off and the glass supplies its own depth.
-        hasShadow = false
-        level = .statusBar
-        collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary]
-        isMovable = false
-        isMovableByWindowBackground = false
-        hidesOnDeactivate = false
-        becomesKeyOnlyIfNeeded = false
-        animationBehavior = .none
-        appearance = NSAppearance(named: .darkAqua)
-    }
-
-    override var canBecomeKey: Bool { true }
-    override var canBecomeMain: Bool { false }
-
-    override func cancelOperation(_ sender: Any?) {
-        onCancel?()
-    }
-}
-
 // MARK: - Controller
 
-final class PopoverPanelController: NSObject {
-    /// One click, one transition. `closing` is its own state so a click that
-    /// lands mid-animation can reopen instead of racing the pending orderOut.
-    private enum Phase {
-        case closed, opening, open, closing
-    }
-
-    let panel = PopoverPanel()
+final class PopoverController: NSObject, NSPopoverDelegate {
+    let popover = NSPopover()
     let anchor: PopoverAnchor
 
     private let hosting: NSHostingController<PopoverRoot<AnyView>>
-    private var insideMonitor: Any?
-    private var outsideMonitor: Any?
-    private var keyMonitor: Any?
-    private var activationObserver: NSObjectProtocol?
     private weak var anchorButton: NSStatusBarButton?
-
-    private var phase: Phase = .closed
-    private var closeToken = 0
-    private var lastOutsideDismissTimestamp: TimeInterval?
-    private var pillRequested = false
-    private var pillPanel: NSPanel?
-    private var pillView: StatusPillView?
-    private var pressPollTimer: Timer?
-    private var buttonWindowMoveObserver: NSObjectProtocol?
-
-    /// Menu bar tone for the pill. AppDelegate feeds it from the button's
-    /// vibrant appearance, the same signal the icon follows.
-    var menuBarIsDark: Bool = true {
-        didSet {
-            pillView?.barIsDark = menuBarIsDark
-            pillPanel?.displayIfNeeded()
-        }
-    }
+    private var lastContentHeight: CGFloat?
+    private var lastClosedByStatusItemAt: CFAbsoluteTime = 0
+    private var lastClosedEventTimestamp: TimeInterval?
+    private var frameOverhangMonitor: Any?
 
     var onShow: (() -> Void)?
     var onClose: (() -> Void)?
@@ -629,376 +593,241 @@ final class PopoverPanelController: NSObject {
 
         anchor.onSizeChange = { [weak self] size in self?.contentSizeChanged(size) }
 
-        panel.contentViewController = hosting
-        panel.onCancel = { [weak self] in self?.close() }
-
-        hosting.view.wantsLayer = true
-        hosting.view.layer?.backgroundColor = NSColor.clear.cgColor
-    }
-
-    /// Shows or hides the selection pill behind the status item. It lives in a
-    /// click-through panel ordered below the status window so it matches
-    /// AppKit's unclipped 46 x 24 pt native press capsule exactly, and hides
-    /// only while AppKit is drawing that press capsule so the two never stack.
-    private func setPill(_ on: Bool) {
-        guard let button = anchorButton, let buttonWindow = button.window else { return }
-        pillRequested = on
-        let target = pillScreenFrame(for: buttonWindow, button: button)
-        let pad: CGFloat = 2.0
-        let panelOrigin = NSPoint(x: floor(target.minX) - pad, y: floor(target.minY) - pad)
-        let panelFrame = NSRect(
-            x: panelOrigin.x,
-            y: panelOrigin.y,
-            width: ceil(target.maxX - panelOrigin.x) + pad,
-            height: ceil(target.maxY - panelOrigin.y) + pad
-        )
-        let localFrame = NSRect(
-            x: target.minX - panelOrigin.x,
-            y: target.minY - panelOrigin.y,
-            width: target.width,
-            height: target.height
-        )
-        if pillPanel == nil {
-            let p = NSPanel(
-                contentRect: panelFrame,
-                styleMask: [.borderless, .nonactivatingPanel],
-                backing: .buffered,
-                defer: false
-            )
-            p.isOpaque = false
-            p.backgroundColor = .clear
-            p.hasShadow = false
-            p.ignoresMouseEvents = true
-            p.hidesOnDeactivate = false
-            p.animationBehavior = .none
-            p.level = buttonWindow.level
-            p.collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary]
-            let container = NSView(frame: NSRect(origin: .zero, size: panelFrame.size))
-            container.wantsLayer = true
-            let v = StatusPillView(frame: localFrame)
-            v.barIsDark = menuBarIsDark
-            container.addSubview(v)
-            p.contentView = container
-            pillPanel = p
-            pillView = v
+        if #available(macOS 13.0, *) {
+            // Keep AppKit from asynchronously resizing the popover with
+            // unrounded preferred sizes (which drops the window 7 pt back to
+            // NSPopoverFrame's default origin and causes a vertical bounce).
+            // All sizing flows through contentSizeChanged -> applySize.
+            hosting.sizingOptions = []
         }
-        pillView?.barIsDark = menuBarIsDark
-        pillPanel?.setFrame(panelFrame, display: true)
-        pillView?.frame = localFrame
-        if on {
-            if buttonWindowMoveObserver == nil {
-                buttonWindowMoveObserver = NotificationCenter.default.addObserver(
-                    forName: NSWindow.didMoveNotification,
-                    object: buttonWindow,
-                    queue: .main
-                ) { [weak self] _ in
-                    guard let self, self.pillRequested,
-                          let btn = self.anchorButton, let win = btn.window else { return }
-                    self.positionPillPanel(for: win, button: btn)
-                }
-            }
-        } else {
-            pressPollTimer?.invalidate()
-            pressPollTimer = nil
-            if let obs = buttonWindowMoveObserver {
-                NotificationCenter.default.removeObserver(obs)
-                buttonWindowMoveObserver = nil
-            }
-        }
-        updatePillVisibility()
-    }
 
-    private func positionPillPanel(for buttonWindow: NSWindow, button: NSStatusBarButton) {
-        let target = pillScreenFrame(for: buttonWindow, button: button)
-        let pad: CGFloat = 2.0
-        let panelOrigin = NSPoint(x: floor(target.minX) - pad, y: floor(target.minY) - pad)
-        let panelFrame = NSRect(
-            x: panelOrigin.x,
-            y: panelOrigin.y,
-            width: ceil(target.maxX - panelOrigin.x) + pad,
-            height: ceil(target.maxY - panelOrigin.y) + pad
-        )
-        pillPanel?.setFrame(panelFrame, display: true)
-        pillView?.frame = NSRect(
-            x: target.minX - panelOrigin.x,
-            y: target.minY - panelOrigin.y,
-            width: target.width,
-            height: target.height
-        )
+        popover.behavior = .transient
+        popover.animates = false
+        popover.appearance = NSAppearance(named: .darkAqua)
+        popover.delegate = self
+        popover.contentViewController = hosting
+        popover.contentSize = NSSize(width: PopoverTuning.shellWidth + popoverGutterX * 2,
+                                       height: 238 + popoverGutterTop)
     }
-
-    private func updatePillVisibility() {
-        guard let buttonWindow = anchorButton?.window, let pillPanel = pillPanel else { return }
-        let pressed = (anchorButton?.isHighlighted ?? false)
-            || ((anchorButton?.cell as? NSButtonCell)?.isHighlighted ?? false)
-            || (NSEvent.pressedMouseButtons & 1) != 0
-        if pillRequested && !pressed {
-            pillPanel.level = buttonWindow.level
-            pillPanel.order(.below, relativeTo: buttonWindow.windowNumber)
-            pillView?.needsDisplay = true
-            pillPanel.displayIfNeeded()
-        } else {
-            pillPanel.orderOut(nil)
-        }
-        if pillRequested && pressed {
-            guard pressPollTimer == nil else { return }
-            let timer = Timer(timeInterval: 0.008, repeats: true) { [weak self] _ in
-                self?.updatePillVisibility()
-            }
-            RunLoop.main.add(timer, forMode: .common)
-            pressPollTimer = timer
-        } else {
-            pressPollTimer?.invalidate()
-            pressPollTimer = nil
-        }
-    }
-
-    private func pillScreenFrame(for buttonWindow: NSWindow, button: NSStatusBarButton) -> NSRect {
-        let winFrame = buttonWindow.frame
-        if abs(winFrame.width - 42.0) <= 1.0 {
-            let x = winFrame.minX + PopoverTuning.pillLeftOffsetFromWindow
-            let y = winFrame.maxY - PopoverTuning.pillTopOffsetFromWindowTop - PopoverTuning.pillHeight
-            return NSRect(x: x, y: y, width: PopoverTuning.pillWidth, height: PopoverTuning.pillHeight)
-        }
-        let buttonRect = buttonWindow.convertToScreen(button.convert(button.bounds, to: nil))
-        return NSRect(
-            x: buttonRect.midX - PopoverTuning.pillWidth / 2.0,
-            y: buttonRect.minY - 1.0,
-            width: max(PopoverTuning.pillWidth, buttonRect.width + 4.5),
-            height: PopoverTuning.pillHeight
-        )
-    }
-
-    private var phaseName: String {
-        switch phase {
-        case .closed: return "closed"
-        case .opening: return "opening"
-        case .open: return "open"
-        case .closing: return "closing"
-        }
-    }
-
-    // MARK: Show / close
 
     func toggle(relativeTo button: NSStatusBarButton) {
-        switch phase {
-        case .closed:
-            show(relativeTo: button)
-        case .opening, .open:
+        if popover.isShown {
             close()
-        case .closing:
-            // Ignore the trailing action of a global mouseDown that just began
-            // closing the popover milliseconds earlier on the same click.
-            if let current = NSApp.currentEvent,
-               let dismissTimestamp = lastOutsideDismissTimestamp,
-               abs(current.timestamp - dismissTimestamp) < 0.005 {
-                lastOutsideDismissTimestamp = nil
-                return
-            }
-            // A click during the close animation reopens from the current
-            // state. The pending orderOut is cancelled by the token bump.
-            show(relativeTo: button)
+            return
         }
+        // AppKit's .transient monitor dismisses the popover on leftMouseDown
+        // before the status button's action fires for that same click. Swallow
+        // that trailing toggle so clicking anywhere on the pill closes cleanly
+        // without flickering shut and reopening.
+        if let ts = lastClosedEventTimestamp,
+           let curTs = NSApp.currentEvent?.timestamp,
+           abs(curTs - ts) < 0.0001 {
+            lastClosedEventTimestamp = nil
+            lastClosedByStatusItemAt = 0
+            return
+        }
+        if CFAbsoluteTimeGetCurrent() - lastClosedByStatusItemAt < 0.20 {
+            lastClosedEventTimestamp = nil
+            lastClosedByStatusItemAt = 0
+            return
+        }
+        lastClosedEventTimestamp = nil
+        lastClosedByStatusItemAt = 0
+        show(relativeTo: button)
     }
 
     func show(relativeTo button: NSStatusBarButton) {
-        let wasClosing = (phase == .closing)
-        lastOutsideDismissTimestamp = nil
-        closeToken += 1
-        phase = .opening
+        lastClosedByStatusItemAt = 0
+        lastClosedEventTimestamp = nil
         anchorButton = button
-        setPill(true)
-
         hosting.view.layoutSubtreeIfNeeded()
         let fitting = hosting.view.fittingSize
-        let size = NSSize(
-            width: max(fitting.width, PopoverTuning.shellWidth),
-            height: max(fitting.height, 1)
-        )
-        place(size: size, under: button)
-
-        if wasClosing {
-            // A fade is still running and would finish at alpha 0 behind our
-            // back. A zero-duration group on the same key path replaces it.
-            NSAnimationContext.runAnimationGroup { context in
-                context.duration = 0
-                panel.animator().alphaValue = 1
-            }
+        let shellW = PopoverTuning.shellWidth + popoverGutterX * 2
+        let initialHeight = lastContentHeight ?? (fitting.height > 1 ? ceil(fitting.height) : 238 + popoverGutterTop)
+        let target = NSSize(width: shellW, height: initialHeight)
+        withNoAnimation {
+            popover.contentSize = target
+            popover.show(relativeTo: button.bounds, of: button, preferredEdge: .minY)
+            applyChromeAndAlignment(relativeTo: button)
         }
-        panel.alphaValue = 1
-        panel.makeKeyAndOrderFront(nil)
-        installMonitors()
-        onShow?()
-        phase = .open
+        // Keeping the popover window key (without activating the app) lets
+        // AppKit's .transient dismissal close it on clicks in the already-active
+        // app and on Escape, without stealing focus or the menu bar.
+        popover.contentViewController?.view.window?.makeKey()
     }
 
     func close() {
-        guard phase == .open || phase == .opening else { return }
-        phase = .closing
-        closeToken += 1
-        let token = closeToken
-
-        removeMonitors()
-        // The pill goes out when the close starts, not when it ends.
-        setPill(false)
-        onClose?()
-
-        let duration = PopoverTuning.reduceMotion
-            ? PopoverTuning.closeDurationReduceMotion
-            : PopoverTuning.closeDuration
-
-        // Window-level fade. Animating opacity on the glass view inside SwiftUI
-        // flashes and drops the glass, so the window owns the animation.
-        NSAnimationContext.runAnimationGroup({ context in
-            context.duration = duration
-            context.timingFunction = CAMediaTimingFunction(name: .easeIn)
-            panel.animator().alphaValue = 0
-        }, completionHandler: { [weak self] in
-            guard let self, self.closeToken == token else { return }
-            self.lastOutsideDismissTimestamp = nil
-            self.panel.orderOut(nil)
-            self.panel.alphaValue = 1
-            self.phase = .closed
-        })
+        guard popover.isShown else { return }
+        popover.performClose(nil)
     }
-
-    /// Re-measures the SwiftUI content and resizes the panel, keeping the top
-    /// edge (and therefore the notch) pinned to the menu bar.
-    func refit() {
-        guard panel.isVisible else { return }
-        hosting.view.layoutSubtreeIfNeeded()
-        let fitting = hosting.view.fittingSize
-        guard fitting.height > 1 else { return }
-        resize(to: NSSize(width: max(fitting.width, PopoverTuning.shellWidth), height: fitting.height))
-    }
-
-    // MARK: Geometry
 
     private func contentSizeChanged(_ size: CGSize) {
-        guard panel.isVisible, size.height > 1 else { return }
-        let target = NSSize(width: ceil(size.width), height: ceil(size.height))
-        guard abs(target.height - panel.frame.height) > 0.5 ||
-              abs(target.width - panel.frame.width) > 0.5 else { return }
-        // Deferred: the preference lands mid-layout, and moving the window from
-        // inside that pass re-enters SwiftUI.
-        DispatchQueue.main.async { [weak self] in
-            self?.resize(to: target)
+        guard size.height > 1 else { return }
+        let h = ceil(size.height)
+        lastContentHeight = h
+        guard popover.isShown else { return }
+        applySize(CGSize(width: PopoverTuning.shellWidth + popoverGutterX * 2, height: h), relativeTo: anchorButton)
+    }
+
+    private func applySize(_ rawSize: CGSize, relativeTo button: NSStatusBarButton?) {
+        let target = NSSize(
+            width: PopoverTuning.shellWidth + popoverGutterX * 2,
+            height: ceil(rawSize.height)
+        )
+        let needsResize = abs(target.width - popover.contentSize.width) > 0.5 ||
+                          abs(target.height - popover.contentSize.height) > 0.5
+        guard needsResize else {
+            if let button = button {
+                withNoAnimation { applyChromeAndAlignment(relativeTo: button) }
+            }
+            return
+        }
+        withNoAnimation {
+            // Update contentSize and re-pin the top edge inside one disabled
+            // transaction so WindowServer never composites NSPopoverFrame's
+            // intermediate unaligned frame.
+            popover.contentSize = target
+            if let popWindow = popover.contentViewController?.view.window {
+                popWindow.contentView?.superview?.layoutSubtreeIfNeeded()
+                popWindow.layoutIfNeeded()
+            }
+            if let button = button {
+                applyChromeAndAlignment(relativeTo: button)
+            }
         }
     }
 
-    private func resize(to size: NSSize) {
-        var frame = panel.frame
-        let top = frame.maxY
-        frame.size = size
-        frame.origin.y = top - size.height
-        panel.setFrame(frame, display: true)
-        updateNotch()
+    private func withNoAnimation(_ body: () -> Void) {
+        CATransaction.begin()
+        CATransaction.setDisableActions(true)
+        NSAnimationContext.beginGrouping()
+        NSAnimationContext.current.duration = 0
+        NSAnimationContext.current.allowsImplicitAnimation = false
+        body()
+        NSAnimationContext.endGrouping()
+        CATransaction.commit()
     }
 
-    private func place(size: NSSize, under button: NSStatusBarButton) {
+    private func applyChromeAndAlignment(relativeTo button: NSStatusBarButton) {
+        guard let popWindow = popover.contentViewController?.view.window else { return }
+        popWindow.hasShadow = false
+        popWindow.isOpaque = false
+        popWindow.backgroundColor = .clear
+        guard let contentView = popWindow.contentView else { return }
+
+        // Hide NSPopoverFrame's stock NSGlassView backdrop, border, and arrow
+        // so only our notched Liquid Glass shell draws.
+        if let frameView = contentView.superview {
+            for sibling in frameView.subviews where sibling !== contentView {
+                sibling.isHidden = true
+            }
+        }
+
+        // Pin the custom notch tip flush with the menu bar bottom edge instead
+        // of leaving NSPopoverFrame's internal top padding gap. Use the target
+        // contentSize height rather than a possibly stale contentView.bounds
+        // immediately after setting popover.contentSize.
         guard let buttonWindow = button.window else { return }
-        let buttonRect = buttonWindow.convertToScreen(button.convert(button.bounds, to: nil))
-        let screen = buttonWindow.screen ?? NSScreen.main
-        let full = screen?.frame ?? .zero
+        let frame = popWindow.frame
+        let contentH = popover.contentSize.height > 1 ? popover.contentSize.height : contentView.bounds.height
+        let contentW = popover.contentSize.width > 1 ? popover.contentSize.width : contentView.bounds.width
+        let topInset = max(0, (frame.height - contentH) / 2)
+        let leftInset = max(0, (frame.width - contentW) / 2)
+        let shellLeftInset = leftInset + popoverGutterX
+        let shellTopInset = topInset + popoverGutterTop
 
-        var x = buttonRect.midX - size.width / 2
-        let minX = full.minX + PopoverTuning.screenMargin
-        let maxX = full.maxX - size.width - PopoverTuning.screenMargin
-        if maxX >= minX { x = min(max(x, minX), maxX) }
+        let buttonScreen = buttonWindow.convertToScreen(button.convert(button.bounds, to: nil))
+        var desiredX = round(buttonScreen.midX - frame.width / 2)
+        if let screen = buttonWindow.screen ?? NSScreen.main {
+            let vis = screen.visibleFrame
+            let margin: CGFloat = 8
+            let minX = vis.minX + margin - shellLeftInset
+            let maxX = vis.maxX - margin - frame.width + shellLeftInset
+            if maxX >= minX {
+                desiredX = min(max(desiredX, minX), maxX)
+            }
+        }
+        let desiredY = round(buttonWindow.frame.minY + shellTopInset - frame.height)
+        if abs(frame.minX - desiredX) > 0.5 || abs(frame.minY - desiredY) > 0.5 {
+            popWindow.setFrameOrigin(NSPoint(x: desiredX, y: desiredY))
+        }
 
-        // The notch tip sits on the menu bar's bottom edge. The status item
-        // button is inset inside the bar, so its own minY would bury the arrow
-        // behind the bar; the status window's minY is the bar's real edge.
-        let barBottom = buttonWindow.frame.minY
-        let top = (barBottom < buttonRect.minY && buttonRect.minY - barBottom < 40)
-            ? barBottom
-            : buttonRect.minY
-        let frame = NSRect(x: x, y: top - size.height,
-                           width: size.width, height: size.height)
-        panel.setFrame(frame, display: true)
-        updateNotch()
+        let shellMinX = desiredX + shellLeftInset
+        let notchX = buttonScreen.midX - shellMinX
+        if abs(anchor.notchCenterX - notchX) > 0.5 {
+            anchor.notchCenterX = notchX
+        }
     }
 
-    private func updateNotch() {
-        guard let button = anchorButton, let buttonWindow = button.window else { return }
-        let buttonRect = buttonWindow.convertToScreen(button.convert(button.bounds, to: nil))
-        anchor.notchCenterX = buttonRect.midX - panel.frame.minX
+    // MARK: NSPopoverDelegate
+
+    func popoverShouldClose(_ popover: NSPopover) -> Bool {
+        if let buttonWindow = anchorButton?.window {
+            // Cover the native 46 pt selection pill overhang around the 42 pt status window.
+            let hitRect = buttonWindow.frame.insetBy(dx: -4, dy: -2)
+            if hitRect.contains(NSEvent.mouseLocation) {
+                lastClosedByStatusItemAt = CFAbsoluteTimeGetCurrent()
+                lastClosedEventTimestamp = NSApp.currentEvent?.timestamp
+            }
+        }
+        return true
     }
 
-    // MARK: Dismissal
+    func popoverWillShow(_ notification: Notification) {
+        if let button = anchorButton {
+            applyChromeAndAlignment(relativeTo: button)
+        }
+        installOverhangMonitor()
+        onShow?()
+    }
 
-    private func installMonitors() {
-        removeMonitors()
+    func popoverDidShow(_ notification: Notification) {
+        if let button = anchorButton {
+            applyChromeAndAlignment(relativeTo: button)
+        }
+    }
 
-        // Clicks inside our own app. Anything that is not the panel and not the
-        // status item closes the popover. This replaces the old resignKey
-        // observer, which fired on clicks inside the panel and closed it.
-        insideMonitor = NSEvent.addLocalMonitorForEvents(matching: [.leftMouseDown, .rightMouseDown]) { [weak self] event in
-            guard let self, self.isOpen else { return event }
-            if event.window === self.panel { return event }
-            if let button = self.anchorButton, let window = button.window, event.window === window {
+    func popoverDidClose(_ notification: Notification) {
+        removeOverhangMonitor()
+        onClose?()
+    }
+
+    /// NSPopoverFrame pads its content view by 13 pt on every side, so the top
+    /// of the popover window overlaps the bottom 13 pt of the menu bar strip.
+    /// Dismiss immediately when a click lands in that invisible frame margin.
+    private func installOverhangMonitor() {
+        removeOverhangMonitor()
+        frameOverhangMonitor = NSEvent.addLocalMonitorForEvents(matching: .leftMouseDown) { [weak self] event in
+            guard let self = self,
+                  self.popover.isShown,
+                  let popWindow = self.popover.contentViewController?.view.window,
+                  event.window === popWindow,
+                  let contentView = popWindow.contentView else {
                 return event
             }
-            self.close()
-            return event
-        }
-
-        // Clicks in other apps. Check the full status-item window frame, not
-        // the inset button bounds: clicks on the top/bottom menu bar padding
-        // land outside button.bounds yet still fire the status item action,
-        // which otherwise closed via outsideMonitor and immediately reopened.
-        outsideMonitor = NSEvent.addGlobalMonitorForEvents(matching: [.leftMouseDown, .rightMouseDown]) { [weak self] event in
-            guard let self, self.isOpen else { return }
-            let point = NSEvent.mouseLocation
-            if self.panel.frame.contains(point) { return }
-            if let button = self.anchorButton, let window = button.window {
-                // Inclusive bounds: NSRect.contains rejects point.y == maxY,
-                // which drops clicks on the top screen pixel row (y = 0).
-                let frame = window.frame
-                if point.x >= frame.minX && point.x <= frame.maxX &&
-                   point.y >= frame.minY && point.y <= frame.maxY {
-                    return
-                }
+            let loc = NSEvent.mouseLocation
+            let contentScreen = popWindow.convertToScreen(contentView.convert(contentView.bounds, to: nil))
+            let shellScreen = NSRect(
+                x: contentScreen.minX + popoverGutterX,
+                y: contentScreen.minY,
+                width: max(0, contentScreen.width - popoverGutterX * 2),
+                height: max(0, contentScreen.height - popoverGutterTop)
+            )
+            guard !shellScreen.contains(loc) else { return event }
+            if let buttonWindow = self.anchorButton?.window,
+               buttonWindow.frame.insetBy(dx: -4, dy: -2).contains(loc) {
+                self.lastClosedByStatusItemAt = CFAbsoluteTimeGetCurrent()
+                self.lastClosedEventTimestamp = event.timestamp
             }
-            self.lastOutsideDismissTimestamp = event.timestamp
             self.close()
-        }
-
-        // Esc.
-        keyMonitor = NSEvent.addLocalMonitorForEvents(matching: .keyDown) { [weak self] event in
-            guard let self, self.isOpen else { return event }
-            if event.keyCode == 53 {
-                self.close()
-                return nil
-            }
-            return event
-        }
-
-        // Another app taking focus.
-        activationObserver = NSWorkspace.shared.notificationCenter.addObserver(
-            forName: NSWorkspace.didActivateApplicationNotification,
-            object: nil,
-            queue: .main
-        ) { [weak self] note in
-            guard let self, self.isOpen else { return }
-            let app = note.userInfo?[NSWorkspace.applicationUserInfoKey] as? NSRunningApplication
-            if app?.processIdentifier == ProcessInfo.processInfo.processIdentifier { return }
-            self.close()
+            return nil
         }
     }
 
-    private var isOpen: Bool {
-        phase == .open || phase == .opening
-    }
-
-    private func removeMonitors() {
-        if let monitor = insideMonitor { NSEvent.removeMonitor(monitor) }
-        if let monitor = outsideMonitor { NSEvent.removeMonitor(monitor) }
-        if let monitor = keyMonitor { NSEvent.removeMonitor(monitor) }
-        if let observer = activationObserver { NSWorkspace.shared.notificationCenter.removeObserver(observer) }
-        insideMonitor = nil
-        outsideMonitor = nil
-        keyMonitor = nil
-        activationObserver = nil
+    private func removeOverhangMonitor() {
+        if let monitor = frameOverhangMonitor {
+            NSEvent.removeMonitor(monitor)
+            frameOverhangMonitor = nil
+        }
     }
 }
