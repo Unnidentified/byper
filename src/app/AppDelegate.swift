@@ -121,9 +121,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         // whole outline, notch included.
         popoverPanel = PopoverPanelController { view }
         popoverPanel.onShow = { [weak self] in
-            // The system draws its own highlight pill while the button is pressed;
-            // forcing isHighlighted here fought that rendering and made the pill
-            // background flicker on every click. Leave it to AppKit.
             self?.monitor.startActivePolling()
         }
         popoverPanel.onClose = { [weak self] in
@@ -139,23 +136,23 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             button.action = #selector(togglePopover(_:))
             button.target = self
 
-            // The button's effective appearance is the menu bar's own: it
-            // flips between VibrantLight and VibrantDark the moment the
-            // wallpaper changes, which is the signal the app's appearance
-            // never carries. The same property also passes through the plain
-            // Aqua/DarkAqua values while the bar redraws, so only the vibrant
-            // pair counts, and only when it actually changes.
-            lastMenuBarAppearance = button.effectiveAppearance.name
-            if let name = lastMenuBarAppearance {
-                popoverPanel.menuBarIsDark = (name == .vibrantDark || name == .darkAqua)
-            }
-            appearanceObservation = button.observe(\.effectiveAppearance, options: [.new]) { [weak self] _, change in
-                guard let self = self, let name = change.newValue?.name else { return }
-                guard name == .vibrantDark || name == .vibrantLight else { return }
-                guard name != self.lastMenuBarAppearance else { return }
-                self.lastMenuBarAppearance = name
-                self.popoverPanel.menuBarIsDark = (name == .vibrantDark)
-                self.refreshIcon()
+            // Observe the status window's effective appearance rather than the
+            // button's: the button thrashes through plain Aqua/DarkAqua dozens
+            // of times per click, while the window flips cleanly once per
+            // wallpaper change between VibrantLight and VibrantDark.
+            let initial = (button.window?.effectiveAppearance ?? button.effectiveAppearance).name
+            lastMenuBarAppearance = initial
+            popoverPanel.menuBarIsDark = (initial == .vibrantDark || initial == .darkAqua)
+            if let window = button.window {
+                appearanceObservation = window.observe(\.effectiveAppearance, options: [.new]) { [weak self] _, change in
+                    guard let self = self, let name = change.newValue?.name else { return }
+                    self.handleMenuBarAppearance(name)
+                }
+            } else {
+                appearanceObservation = button.observe(\.effectiveAppearance, options: [.new]) { [weak self] _, change in
+                    guard let self = self, let name = change.newValue?.name else { return }
+                    self.handleMenuBarAppearance(name)
+                }
             }
         }
 
@@ -333,6 +330,18 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         }
     }
 
+    private func handleMenuBarAppearance(_ name: NSAppearance.Name) {
+        guard name == .vibrantDark || name == .vibrantLight else { return }
+        guard name != lastMenuBarAppearance else { return }
+        lastMenuBarAppearance = name
+        popoverPanel.menuBarIsDark = (name == .vibrantDark)
+        refreshIcon()
+    }
+
+    private func syncMenuBarAppearance(from button: NSStatusBarButton) {
+        handleMenuBarAppearance((button.window?.effectiveAppearance ?? button.effectiveAppearance).name)
+    }
+
     /// Drops the cached render and rebuilds the icon. The drawing handler
     /// reads the menu bar appearance when it runs, so a bar change needs a
     /// fresh image to force that handler to run again.
@@ -389,6 +398,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
     @objc func togglePopover(_ sender: AnyObject?) {
         guard let button = statusItem.button else { return }
+        syncMenuBarAppearance(from: button)
         popoverPanel.toggle(relativeTo: button)
     }
 }
