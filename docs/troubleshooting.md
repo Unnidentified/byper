@@ -106,16 +106,16 @@ sudo chown -R "$USER" bin byper.app
 make clean && make all
 ```
 
-## Popover does not resize when a row expands
+## Popover does not resize or bounces when a row expands
 
-The panel is a fixed-width `NSPanel` that refits its height on demand. Every
-expandable flag must be in the `Publishers.Merge4` chain in
-`AppDelegate.applicationDidFinishLaunching`, which calls `popoverPanel.refit()`.
-A new expandable row that is not in that chain will open and stay clipped.
-
-`refit()` is called three times per change, at 0, 50ms and 300ms, because
-SwiftUI commits the layout after the publisher fires. Do not remove the delayed
-calls to "clean it up".
+The popover uses a fixed-width native `NSPopover` with
+`hosting.sizingOptions = []`. `GlassShell` measures `content` directly via
+`PopoverSizeKey` (keeping the greedy `Color.clear` glass layer inside
+`.background(shell)`), and `PopoverController.applySize` updates
+`popover.contentSize` and re-pins the top edge inside one zero-duration
+`CATransaction` / `NSAnimationContext`. Do not re-enable
+`[.preferredContentSize]` or add staggered `refit()` timers, or AppKit will
+resize the window with unrounded heights and drop it 7 pt before snapping back.
 
 ## Timers stall with a menu open or the screen asleep
 

@@ -177,20 +177,26 @@ menus track the cursor or the screen sleeps.
 
 `GlassPopover.swift` holds the popover chrome. On macOS 26 and later the shell
 and its notch are one continuous Liquid Glass shape, drawn by
-`NotchedRoundedRect` and hosted in a borderless non-activating `NSPanel`
-anchored under the status item. The notch is spliced into the same path as the
-body, so the two read as one piece. The inner card is opaque
-and sits on the glass as a sunken panel. Reduce Transparency, or an older
-system, falls back to the previous dark solid shell.
+`NotchedRoundedRect` and hosted in a native `.transient` `NSPopover` anchored
+under the status item. AppKit owns the menu bar selection pill, click tracking,
+and transient dismissal, while `NSPopoverFrame`'s sibling `NSGlassView`
+backdrop is hidden so only the custom shell draws. The notch is spliced into
+the same path as the body, so the two read as one piece. The inner card is
+opaque and sits on the glass as a sunken panel using `CardRoundedRect` (sharp
+`0` top-right corner matched to the outer shell, `15` on the other three
+corners; the outer shell matches `15` on bottom-right and keeps `26` on the
+left). Reduce Transparency, or an older system, falls back to the dark solid
+shell.
 
-The panel sets `hasShadow = false`. AppKit derives the window shadow from the
-alpha channel, and a partly transparent shell makes it fall back to a
+The popover window sets `hasShadow = false`. AppKit derives the window shadow
+from the alpha channel, and a partly transparent shell makes it fall back to a
 rectangular mask, which paints a hard square behind the rounded corners.
 `invalidateShadow()` does not correct it, so the glass supplies its own depth.
 
-`PopoverPanelController` runs a four state machine (`closed`, `opening`, `open`,
-`closing`) so one click produces one transition. It installs the event monitors
-on open and removes them on close, and it owns the status item highlight pill.
+`PopoverController` disables `NSHostingController.sizingOptions` so AppKit
+never asynchronously resizes the popover with unrounded sizes, and drives all
+resizes and top-edge pinning synchronously from `PopoverSizeKey` inside a
+zero-duration `CATransaction` / `NSAnimationContext`.
 
 Every tunable lives in `PopoverTuning` in `GlassPopover.swift`, with the
 per-region constants split into `PopoverTuning+Outline.swift`,
