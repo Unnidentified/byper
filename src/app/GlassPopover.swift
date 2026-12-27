@@ -111,7 +111,7 @@ enum PopoverTuning {
 
 struct NotchedRoundedRect: Shape, Animatable {
     var cornerRadius: CGFloat = PopoverTuning.cornerRadius
-    // Completely sharp (0 radius) so the top-right corner has no rounding.
+    // Minimal rounding (1 pt continuous) on the top-right corner.
     var topRightRadius: CGFloat = PopoverTuning.topRightCornerRadius
     // Matches the inner card's bottom-right corner radius.
     var bottomRightRadius: CGFloat = PopoverTuning.bottomRightCornerRadius
@@ -328,7 +328,7 @@ private struct PopoverSizeKey: PreferenceKey {
 }
 
 // Extra transparent gutter inside NSPopover so macOS 26's _NSPopoverWindow
-// corner clip never shaves off the sharp 0-radius outer top-right corner.
+// corner clip never shaves off the minimal 1 pt outer top-right corner.
 private let popoverGutterX: CGFloat = 18
 private let popoverGutterTop: CGFloat = 6
 

@@ -22,9 +22,9 @@ extension PopoverTuning {
     static let notchShoulderFillet: CGFloat = 4
     static let notchTipRadius: CGFloat = 2
 
-    // Top-right corner: completely sharp (0 radius) on both the outer shell
-    // and the inner card.
-    static let topRightCornerRadius: CGFloat = 0
+    // Top-right corner: minimal rounding (1 pt continuous, ~0.5 px off the
+    // vertex at 2x Retina) on both the outer shell and the inner card.
+    static let topRightCornerRadius: CGFloat = 1
 
     // Bottom-right corner of the outer shell, matched directly to the inner
     // card's bottom-right corner radius.
