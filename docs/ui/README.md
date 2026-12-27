@@ -10,7 +10,7 @@ Generated with `scripts/make_release_cutout.py` in the `#2c2c2c` deeper-pill cut
 
 | Collapsed popover (`3.2.6`, cutout) |
 | :---: |
-| <img src="popover-cutout.png" width="340" alt="Background-free cutout of the byper 3.2.6 popover with a #2c2c2c menu bar selection pill, layered drop shadow, orange 88 battery icon, minimal 1 pt top-right corner, 15 pt bottom-right corner, and bold power button"> |
+| <img src="popover-cutout.png" width="340" alt="Background-free cutout of the byper 3.2.6 popover with a #2c2c2c menu bar selection pill, layered drop shadow, orange 88 battery icon, 26 pt master rail with equal 8 pt side gaps and concentric 18 pt knob, minimal 1 pt top-right corner, 15 pt bottom-right corner, and bold power button"> |
 
 Every multi-column row below pairs screenshots of the same app state at identical pixel dimensions (`600 x 620` px) so cells align without blank padding.
 
@@ -53,8 +53,8 @@ Captured in the same collapsed state on the same mixed background (`jamespopsys/
 As shown in **Collapsed popover across backgrounds** above:
 
 - **Menu bar pill**: Draws natively at 12 pt (`25.5 x 12` point design space) to match the system battery icon, with continuous squircle corners, semibold percentage digits, a lightning bolt while charging, intentional mode colours (green charging, copper bypass, gold Low Power Mode, red at 20% or below, monochrome idle), and automatic light/dark adaptation across dark, black, mixed, and light menu bar wallpapers. On `3.2.6+`, the selection highlight capsule comes directly from macOS via a native `.transient` `NSPopover`.
-- **Top bar**: Shows a notched Liquid Glass shell (minimal `1` pt top-right corner on both shell and inner card, `15` pt bottom-right corner on both, `26` pt outer / `15` pt inner left corners), a top status progress bar (matching the active battery/mode state), the current battery percentage, and a bold height-matched power button `14` pt clear of the percentage to quit `byper.app`.
-- **Master slider (left)**: Dragging the vertical slider down progressively dims and disables active controls (`Byper`, `Powersave`, `Caffeinate`, and `Settings`). At the bottom it snapshots the active state; sliding it back to the top restores your previous toggles.
+- **Top bar**: Shows a notched Liquid Glass shell (`231 pt` wide; minimal `1` pt top-right corner on both shell and inner card, `15` pt bottom-right corner on both, `26` pt outer / `15` pt inner left corners), a top status progress bar (kept `11 pt` from the left edge to clear the top-left curve, matching the active battery/mode state), the current battery percentage, and a bold height-matched power button `14` pt clear of the percentage to quit `byper.app`.
+- **Master slider (left)**: A `26 pt` vertical rail with equal `8 pt` side gaps and a concentric `18 pt` knob (`4 pt` from the cap and sides). Dragging it down progressively dims and disables active controls (`Byper`, `Powersave`, `Caffeinate`, and `Settings`). At the bottom it snapshots the active state; sliding it back to the top restores your previous toggles.
 - **Temperature graph**: Displays a 24-point battery temperature curve (`°C`) and an elapsed timer (`0.00s`) while a `PowerUIAgent` bypass switch is in flight.
 - **Power readout**: Displays live adapter negotiation (such as `20V @ 3.24A (65W)`) when plugged in, or live battery discharge (`W @ V`) when unplugged, above `batt-temp`.
 

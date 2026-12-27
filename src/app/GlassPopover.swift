@@ -17,12 +17,18 @@ import SwiftUI
 
 enum PopoverTuning {
     // Shell body
-    static let shellWidth: CGFloat = 244
+    static let contentPadding: CGFloat = 11
+    static let railWidth: CGFloat = 26
+    static let railGap: CGFloat = 8
+    // Derived from the baseline 244 pt shell (11 left, 32 rail, 12 gap, 178 card, 11 right)
+    // so changing railWidth or railGap keeps the card 178 pt wide.
+    static let shellWidth: CGFloat = 244 - (contentPadding - railGap) - (12 - railGap) - (32 - railWidth)
+    // Concentric with the rail's rounded cap: 4 pt from the top and sides.
+    static let railKnobSize: CGFloat = railWidth - 8
     // Concentric with the card: cardCornerRadius 15 plus the contentPadding 11
     // gutter the card sits in gives 26. The old 20 was 6 pt tighter than that,
     // so the shell's arc and the card's arc did not share a centre.
     static let cornerRadius: CGFloat = 26
-    static let contentPadding: CGFloat = 11
 
     // Notch (the tab that points at the menu bar icon). Its proportions live in
     // PopoverTuning+Outline.swift, next to the path that draws them.

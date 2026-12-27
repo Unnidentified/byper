@@ -298,7 +298,10 @@ constant there so the value stays in one place. The current values:
 
 | Constant | Value |
 |---|---|
-| `shellWidth` | 244 |
+| `railWidth` | 26 |
+| `railGap` | 8 (left inset of the rail and spacing between rail and card) |
+| `railKnobSize` | 18 (`railWidth - 8`, concentric with the rail cap) |
+| `shellWidth` | 231 (derived: `244 - (contentPadding - railGap) - (12 - railGap) - (32 - railWidth)`) |
 | `cornerRadius` | 26 (card 15 plus the 11 pt gutter, so the arcs share a centre) |
 | `topRightCornerRadius` | 1, continuous |
 | `bottomRightCornerRadius` | 15, continuous (matches `cardCornerRadius`) |
