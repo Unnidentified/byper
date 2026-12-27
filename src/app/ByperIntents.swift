@@ -8,9 +8,13 @@
 import AppKit
 import AppIntents
 
+enum ByperIntentsBridge {
+    static var monitorProvider: (() -> BatteryMonitor?)?
+}
+
 @available(macOS 13.0, *)
 private func byperMonitor() -> BatteryMonitor? {
-    (NSApplication.shared.delegate as? AppDelegate)?.monitor
+    ByperIntentsBridge.monitorProvider?()
 }
 
 @available(macOS 13.0, *)
