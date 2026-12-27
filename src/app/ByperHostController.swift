@@ -32,8 +32,101 @@ final class ByperHostController: NSObject {
     // automation (4s poll missed the SoC window). This assertion keeps OUR process
     // schedulable, and it never touches display sleep or powerd.
     private var napActivity: NSObjectProtocol?
+    private var guiLockFd: Int32 = -1
     private var isStarted = false
     private var didRunTerminationCleanup = false
+
+    static var guiLockPath: String { "/tmp/byp_gui.\(getuid()).lock" }
+    static var guiPidPath: String { "/tmp/byp_gui.\(getuid()).pid" }
+    private static let pidPathSize = Int(MAXPATHLEN) * 4
+
+    static func readGuiPid() -> pid_t? {
+        let fd = open(guiPidPath, O_RDONLY | O_NOFOLLOW | O_CLOEXEC)
+        guard fd >= 0 else { return nil }
+        defer { close(fd) }
+        var buf = [CChar](repeating: 0, count: 32)
+        let n = read(fd, &buf, buf.count - 1)
+        guard n > 0 else { return nil }
+        buf[n] = 0
+        let text = String(cString: buf).trimmingCharacters(in: .whitespacesAndNewlines)
+        guard let pid = pid_t(text), pid > 0 else { return nil }
+        return pid
+    }
+
+    static func isGuiLockHeld() -> Bool {
+        let fd = open(guiLockPath, O_RDONLY | O_NOFOLLOW | O_CLOEXEC)
+        guard fd >= 0 else { return false }
+        defer { close(fd) }
+        let res = flock(fd, LOCK_SH | LOCK_NB)
+        if res != 0 && (errno == EWOULDBLOCK || errno == EAGAIN) {
+            return true
+        }
+        if res == 0 {
+            _ = flock(fd, LOCK_UN)
+        }
+        return false
+    }
+
+    static func isGuiLockHeld(by pid: pid_t) -> Bool {
+        guard pid > 0, let recorded = readGuiPid(), recorded == pid else { return false }
+        return isGuiLockHeld()
+    }
+
+    static func standaloneAppRunning() -> Bool {
+        var capacity = 1024
+        var pids = [pid_t]()
+        var count = 0
+        for _ in 0..<4 {
+            pids = [pid_t](repeating: 0, count: capacity)
+            let bytes = proc_listallpids(&pids, Int32(capacity * MemoryLayout<pid_t>.size))
+            if bytes <= 0 { return false }
+            count = Int(bytes) / MemoryLayout<pid_t>.size
+            if count < capacity { break }
+            capacity *= 2
+        }
+        var buf = [CChar](repeating: 0, count: pidPathSize)
+        for i in 0..<count {
+            let pid = pids[i]
+            guard pid > 0 else { continue }
+            if proc_pidpath(pid, &buf, UInt32(buf.count)) > 0 {
+                let path = String(cString: buf)
+                if path.hasSuffix("/byper.app/Contents/MacOS/byper") {
+                    return true
+                }
+            }
+        }
+        return false
+    }
+
+    private func acquireGuiPresence() {
+        guard guiLockFd < 0 else { return }
+        let fd = open(Self.guiLockPath, O_RDWR | O_CREAT | O_NOFOLLOW | O_CLOEXEC, 0o644)
+        guard fd >= 0 else { return }
+        if flock(fd, LOCK_EX | LOCK_NB) != 0 {
+            close(fd)
+            return
+        }
+        guiLockFd = fd
+        unlink(Self.guiPidPath)
+        let pidFd = open(Self.guiPidPath, O_WRONLY | O_CREAT | O_EXCL | O_NOFOLLOW | O_CLOEXEC, 0o644)
+        if pidFd >= 0 {
+            let data = "\(getpid())\n".utf8
+            data.withContiguousStorageIfAvailable { ptr in
+                if let base = ptr.baseAddress {
+                    _ = write(pidFd, base, ptr.count)
+                }
+            }
+            close(pidFd)
+        }
+    }
+
+    private func releaseGuiPresence() {
+        guard guiLockFd >= 0 else { return }
+        unlink(Self.guiPidPath)
+        _ = flock(guiLockFd, LOCK_UN)
+        close(guiLockFd)
+        guiLockFd = -1
+    }
 
     var isRunning: Bool { isStarted }
     var isPopoverShown: Bool { popover?.popover.isShown ?? false }
@@ -72,6 +165,7 @@ final class ByperHostController: NSObject {
         didRunTerminationCleanup = false
 
         Self.registerFontsIfNeeded()
+        acquireGuiPresence()
         napActivity = ProcessInfo.processInfo.beginActivity(
             options: [.userInitiated, .idleSystemSleepDisabled],
             reason: "byper: threshold automation timer must fire while display is off"
@@ -250,6 +344,7 @@ final class ByperHostController: NSObject {
             NSStatusBar.system.removeStatusItem(item)
             statusItem = nil
         }
+        releaseGuiPresence()
         isStarted = false
     }
 

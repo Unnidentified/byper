@@ -2211,8 +2211,10 @@ final class BatteryMonitor: ObservableObject {
     // that has been recycled by something else is not an owner.
     private static func processIsLiveByper(_ pid: pid_t) -> Bool {
         guard kill(pid, 0) == 0 || errno == EPERM else { return false }
-        guard let path = processPath(pid) else { return false }
-        return path.hasSuffix("/byper.app/Contents/MacOS/byper")
+        if let path = processPath(pid), path.hasSuffix("/byper.app/Contents/MacOS/byper") {
+            return true
+        }
+        return ByperHostController.isGuiLockHeld(by: pid)
     }
 
     private func recordCaffeinateChild(_ pid: pid_t) {
