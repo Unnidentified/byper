@@ -1,6 +1,6 @@
 cask "byper" do
-  version "3.2.6"
-  sha256 "b06ca64b06e225eacf6411850449304999d0d408a8cf7f2d512e1617c2f2a962"
+  version "3.3.0"
+  sha256 "b1cacd425121ac0afd5321c9d15f85adccbeffaf3b80a9984e68ace74d990332"
 
   url "https://github.com/Unnidentified/byper/releases/download/#{version}/byper-installer-#{version}.pkg"
   name "byper"
