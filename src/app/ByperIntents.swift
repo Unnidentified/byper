@@ -59,7 +59,10 @@ struct ToggleBypassIntent: AppIntent {
         }
         let next: BatteryMonitor.PowerMode = monitor.powerMode == .bypass ? .charging : .bypass
         monitor.setPowerMode(next)
-        return .result(dialog: next == .bypass ? "Bypass engaged" : "Charging resumed")
+        if next == .bypass {
+            return .result(dialog: "Bypass engaged")
+        }
+        return .result(dialog: "Charging resumed")
     }
 }
 
