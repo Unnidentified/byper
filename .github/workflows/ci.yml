@@ -469,8 +469,8 @@ jobs:
             ruby -ryaml -e 'YAML.load_file(ARGV[0])' "$f"
             echo "ok: $f"
           done
-          python3 -m py_compile scripts/extract-changelog.py
-          echo "ok: scripts/extract-changelog.py"
+          python3 -m py_compile scripts/extract-changelog.py scripts/make_release_cutout.py
+          echo "ok: scripts/extract-changelog.py scripts/make_release_cutout.py"
 
       - name: Docs links and anchors
         run: |
