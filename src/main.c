@@ -1445,9 +1445,9 @@ static int handle_verb_on(void) {
     }
 
     if (isatty(STDOUT_FILENO)) {
-        printf("bypass charging enabled " CLR_BRIGHT "[✓]" CLR_RESET " " CLR_BRIGHT "%.1f s" CLR_RESET "\n", elapsed_sec);
+        printf("bypass charging enabled " CLR_BRIGHT "[ok]" CLR_RESET " " CLR_BRIGHT "%.1f s" CLR_RESET "\n", elapsed_sec);
     } else {
-        printf("bypass charging enabled [✓] %.1f s\n", elapsed_sec);
+        printf("bypass charging enabled [ok] %.1f s\n", elapsed_sec);
     }
     prefs_set_string(BYP_KEY_POWER_MODE, "bypass");
     char logline[128];
@@ -1614,9 +1614,9 @@ static int handle_toggle(void) {
         }
     } else {
         if (isatty(STDOUT_FILENO)) {
-            printf("bypass charging enabled " CLR_BRIGHT "[✓]" CLR_RESET " " CLR_BRIGHT "%.1f s" CLR_RESET "\n", elapsed_sec);
+            printf("bypass charging enabled " CLR_BRIGHT "[ok]" CLR_RESET " " CLR_BRIGHT "%.1f s" CLR_RESET "\n", elapsed_sec);
         } else {
-            printf("bypass charging enabled [✓] %.1f s\n", elapsed_sec);
+            printf("bypass charging enabled [ok] %.1f s\n", elapsed_sec);
         }
     }
     return 0;

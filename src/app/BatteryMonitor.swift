@@ -1151,9 +1151,9 @@ final class BatteryMonitor: ObservableObject {
         recordingDurationSec = 0
         recordedSampleCount = 0
         sessionLogRecords.removeAll()
-        exportMessage = "Reset [✓]"
+        exportMessage = "Reset [ok]"
         DispatchQueue.main.asyncAfter(deadline: .now() + 2.0) { [weak self] in
-            if self?.exportMessage == "Reset [✓]" {
+            if self?.exportMessage == "Reset [ok]" {
                 self?.exportMessage = ""
             }
         }
