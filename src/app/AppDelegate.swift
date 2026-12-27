@@ -52,6 +52,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     func applicationDidFinishLaunching(_ notification: Notification) {
         registerFonts()
         NSApp.setActivationPolicy(.accessory)
+        ByperIntentsBridge.monitorProvider = { [weak self] in self?.monitor }
         napActivity = ProcessInfo.processInfo.beginActivity(
             options: [.userInitiated, .idleSystemSleepDisabled],
             reason: "byper: threshold automation timer must fire while display is off"
