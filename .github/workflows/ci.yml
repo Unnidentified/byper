@@ -559,7 +559,7 @@ jobs:
     name: Security checks
     needs: changes
     if: needs.changes.outputs.source == 'true'
-    runs-on: macos-latest
+    runs-on: macos-15-intel
     steps:
       - name: Checkout
         uses: actions/checkout@v4
@@ -591,7 +591,7 @@ jobs:
           src="$(sed -n 's/^SRC = //p' Makefile)"
           helper="$(sed -n 's/^HELPER_SRC = //p' Makefile)"
           clang -O1 -g -fsanitize=address,undefined -fno-omit-frame-pointer \
-            -std=c11 -fobjc-arc -target arm64-apple-macos11.0 \
+            -std=c11 -fobjc-arc -target x86_64-apple-macos11.0 \
             -Wno-unguarded-availability-new -I src $src \
             -framework IOKit -framework CoreFoundation -framework Foundation -framework CoreGraphics \
             -o byper-asan
@@ -600,7 +600,7 @@ jobs:
           # with the CLI would duplicate main). Smoke its usage path: with no
           # root / wrong argc it exits 2 without doing anything.
           clang -O1 -g -fsanitize=address,undefined -fno-omit-frame-pointer \
-            -std=c11 -target arm64-apple-macos11.0 \
+            -std=c11 -target x86_64-apple-macos11.0 \
             -Wno-unguarded-availability-new $helper -o byper-installer-asan
           ./byper-installer-asan || test "$?" -eq 2
           echo "sanitizer build + smoke ok"
