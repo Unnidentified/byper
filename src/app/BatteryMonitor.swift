@@ -1403,8 +1403,13 @@ final class BatteryMonitor: ObservableObject {
                 foundSmartBattery = true
                 
                 if let cur = dict["CurrentCapacity"] as? Int,
-                   let max = dict["MaxCapacity"] as? Int, max > 0 {
-                    self.percentage = Int((Double(cur) / Double(max)) * 100)
+                   let maxCap = dict["MaxCapacity"] as? Int, maxCap > 0 {
+                    // Avoid IEEE-754 truncation (e.g. (58.0 / 100.0) * 100.0 == 57.99999999999999).
+                    let pct = maxCap == 100 ? cur : Int((Double(cur) * 100.0 / Double(maxCap)).rounded())
+                    let clamped = min(max(pct, 0), 100)
+                    if self.percentage != clamped {
+                        self.percentage = clamped
+                    }
                 }
                 
                 let extConn = dict["ExternalConnected"] as? Bool ?? false
@@ -1490,8 +1495,12 @@ final class BatteryMonitor: ObservableObject {
                 for ps in sources {
                     guard let desc = IOPSGetPowerSourceDescription(snapshot, ps)?.takeUnretainedValue() as? [String: Any] else { continue }
                     if let cur = desc[kIOPSCurrentCapacityKey] as? Int,
-                       let max = desc[kIOPSMaxCapacityKey] as? Int, max > 0 {
-                        self.percentage = Int((Double(cur) / Double(max)) * 100)
+                       let maxCap = desc[kIOPSMaxCapacityKey] as? Int, maxCap > 0 {
+                        let pct = maxCap == 100 ? cur : Int((Double(cur) * 100.0 / Double(maxCap)).rounded())
+                        let clamped = min(max(pct, 0), 100)
+                        if self.percentage != clamped {
+                            self.percentage = clamped
+                        }
                     }
                     self.isCharging = desc[kIOPSIsChargingKey] as? Bool ?? false
                     if let psState = desc[kIOPSPowerSourceStateKey] as? String {
@@ -2389,7 +2398,7 @@ final class BatteryMonitor: ObservableObject {
             let holdActive = status.holdActive ?? false
             let amps = status.amperage_mA ?? 0
             self.isHold = self.isPluggedIn && (holdActive || ((ncr & 0x01000000) != 0 && abs(amps) < 50 && !self.isCharging))
-            if let pct = status.percentage {
+            if let pct = status.percentage, self.percentage != pct {
                 self.percentage = pct
             }
             if let temp = status.temperature_C, temp > 0 {

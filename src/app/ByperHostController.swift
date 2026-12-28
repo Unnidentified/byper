@@ -279,6 +279,17 @@ final class ByperHostController: NSObject {
             }
         }
 
+        // Update the menu bar pill immediately when percentage changes so it stays
+        // in sync with the popover header instead of waiting behind the throttle.
+        monitor.$percentage
+            .removeDuplicates()
+            .receive(on: DispatchQueue.main)
+            .sink { [weak self] _ in
+                guard let self = self, let button = self.statusItem?.button else { return }
+                self.updateButton(button)
+            }
+            .store(in: &cancellables)
+
         // Subscribe to monitor changes (only updates button image when percentage/state changes)
         monitor.objectWillChange
             .receive(on: DispatchQueue.main)
@@ -452,6 +463,24 @@ final class ByperHostController: NSObject {
         cachedImage = img
         button.image = img
         button.imagePosition = .imageOnly
+    }
+
+    var statusItemScreenFrame: NSRect? {
+        guard let button = statusItem?.button, let window = button.window else { return nil }
+        let inWindow = button.convert(button.bounds, to: nil)
+        return window.convertToScreen(inWindow)
+    }
+
+    func openPopover() {
+        guard let button = statusItem?.button, let popover = popover else { return }
+        syncMenuBarAppearance(from: button)
+        if !popover.popover.isShown {
+            popover.show(relativeTo: button)
+        }
+    }
+
+    func closePopover() {
+        popover?.close()
     }
 
     func togglePopover() {
