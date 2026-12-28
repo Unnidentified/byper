@@ -585,6 +585,7 @@ final class PopoverController: NSObject, NSPopoverDelegate {
     private var lastClosedByStatusItemAt: CFAbsoluteTime = 0
     private var lastClosedEventTimestamp: TimeInterval?
     private var frameOverhangMonitor: Any?
+    private var escapeKeyMonitor: Any?
 
     var onShow: (() -> Void)?
     var onClose: (() -> Void)?
@@ -656,10 +657,13 @@ final class PopoverController: NSObject, NSPopoverDelegate {
             popover.show(relativeTo: button.bounds, of: button, preferredEdge: .minY)
             applyChromeAndAlignment(relativeTo: button)
         }
-        // Keeping the popover window key (without activating the app) lets
-        // AppKit's .transient dismissal close it on clicks in the already-active
-        // app and on Escape, without stealing focus or the menu bar.
-        popover.contentViewController?.view.window?.makeKey()
+        // Only claim key status when our app is not already showing another key
+        // window (such as pathp's adbpull/adbpush/Config window). Avoiding
+        // makeKey() keeps open window traffic lights and default buttons active
+        // while switching between menu bar popovers.
+        if !NSApp.isActive || NSApp.keyWindow == nil {
+            popover.contentViewController?.view.window?.makeKey()
+        }
     }
 
     func close() {
@@ -784,6 +788,7 @@ final class PopoverController: NSObject, NSPopoverDelegate {
             applyChromeAndAlignment(relativeTo: button)
         }
         installOverhangMonitor()
+        installEscapeKeyMonitor()
         onShow?()
     }
 
@@ -795,6 +800,7 @@ final class PopoverController: NSObject, NSPopoverDelegate {
 
     func popoverDidClose(_ notification: Notification) {
         removeOverhangMonitor()
+        removeEscapeKeyMonitor()
         onClose?()
     }
 
@@ -834,6 +840,32 @@ final class PopoverController: NSObject, NSPopoverDelegate {
         if let monitor = frameOverhangMonitor {
             NSEvent.removeMonitor(monitor)
             frameOverhangMonitor = nil
+        }
+    }
+
+    // Handle Escape when the popover stayed non-key to avoid dimming an open
+    // window in the same app.
+    private func installEscapeKeyMonitor() {
+        removeEscapeKeyMonitor()
+        escapeKeyMonitor = NSEvent.addLocalMonitorForEvents(matching: .keyDown) { [weak self] event in
+            guard let self = self,
+                  self.popover.isShown,
+                  event.keyCode == 53 else {
+                return event
+            }
+            if let popWindow = self.popover.contentViewController?.view.window,
+               NSApp.keyWindow === popWindow {
+                return event
+            }
+            self.close()
+            return nil
+        }
+    }
+
+    private func removeEscapeKeyMonitor() {
+        if let monitor = escapeKeyMonitor {
+            NSEvent.removeMonitor(monitor)
+            escapeKeyMonitor = nil
         }
     }
 }
