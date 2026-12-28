@@ -4,6 +4,20 @@ What changed in each release of byper, newest first.
 
 Starting after `v3.2.4`, versions use plain dotted numbers with no `v` prefix (for example `3.2.5`, not `v3.2.5`), and each entry is written in the release description template from [releasing.md](releasing.md): `#### app:` changes first, optional centered visual table in `assets/releases/<version>/` when there are visual changes, then the full `#### repo:` PR and commit list and compare link. `scripts/extract-changelog.py` pulls the matching `## <version>` section directly into the GitHub Release body so the changelog and release notes never drift apart. Historical releases `v3.2.4` and earlier keep their original `v` tags untouched.
 
+## 3.3.1
+
+#### app:
+- Fixed IEEE-754 float truncation in `BatteryMonitor` that flipped battery percentage between adjacent integers (for example `58` -> `57` -> `58`) and synced menu bar pill percentage updates immediately with the popover header ([#99](https://github.com/Unnidentified/byper/pull/99))
+- Added `statusItemScreenFrame`, `openPopover()`, and `closePopover()` on `ByperHostController` so host apps can coordinate same-process menu bar dropdown dismissal and single-click switching ([#99](https://github.com/Unnidentified/byper/pull/99))
+
+#### repo:
+* fix: prevent battery percentage float truncation by @Unnidentified in [#99](https://github.com/Unnidentified/byper/pull/99)
+* docs: rename shell variable to fix doc link check by @Unnidentified in [#98](https://github.com/Unnidentified/byper/pull/98)
+* docs: note local CI fallback when runners stall by @Unnidentified in [#97](https://github.com/Unnidentified/byper/pull/97)
+* chore: fold 3.3.1 into 3.3.0 by @Unnidentified in [#96](https://github.com/Unnidentified/byper/pull/96)
+
+> Full Changelog: [3.3.0...3.3.1](https://github.com/Unnidentified/byper/compare/3.3.0...3.3.1)
+
 ## 3.3.0
 
 #### app:
