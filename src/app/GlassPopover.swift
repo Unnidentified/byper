@@ -46,23 +46,18 @@ enum PopoverTuning {
 
     static let shellStyle: ShellStyle = .clear
 
-    // The tint colour. A saturated dark brown, deliberately not the card fill.
-    // The card fill is almost neutral (R minus B is 14 levels), so at 20% over
-    // a cool wallpaper it pulled the glass back toward grey: measured R minus B
-    // went from -9 before the tint to -4 after it. This colour keeps the old
-    // tint's luminance (0.118 against 0.113), so the shell darkens by the same
-    // amount, but its R minus B is 74 levels instead of 14, so the glass reads
-    // warm instead of neutral. This is the one knob: change it to retint the
-    // glass.
-    static let glassTintColor = Color(red: 0.300, green: 0.075, blue: 0.010)
+    // The tint colour (this is the one knob: change it to retint the glass).
+    // Neutral frosted grey tint (#333432) matching pathp's outer shell so dark
+    // backdrops read ~#333333 and lighter sky/window backdrops read ~#4D4F4C
+    // while keeping Liquid Glass translucency intact.
+    static let glassTintColor = Color(red: 0.200, green: 0.204, blue: 0.196)
 
-    // How much of that brown the glass takes. Low on purpose: the tint darkens
-    // the shell, it does not make it opaque, so the wallpaper still shows
-    // through and still refracts.
+    // Low-to-mid opacity keeps wallpaper refraction visible without turning
+    // opaque or muddy.
     static var glassTintOpacity: Double {
         switch shellStyle {
-        case .clear: return 0.20
-        case .dark: return 0.45
+        case .clear: return 0.48
+        case .dark: return 0.62
         }
     }
     static var glassTint: Color { glassTintColor.opacity(glassTintOpacity) }
@@ -100,7 +95,7 @@ enum PopoverTuning {
 
 
     // Fallback shell: macOS before 26, or Reduce Transparency.
-    static let solidShell = Color(red: 0.11, green: 0.10, blue: 0.10)
+    static let solidShell = Color(red: 0.200, green: 0.200, blue: 0.200)
 
 
     static var reduceTransparency: Bool {
