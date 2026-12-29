@@ -581,6 +581,13 @@ final class PopoverController: NSObject, NSPopoverDelegate {
     private var lastClosedEventTimestamp: TimeInterval?
     private var frameOverhangMonitor: Any?
     private var escapeKeyMonitor: Any?
+    private var isFadingOut = false
+    private var isFinishingFadeClose = false
+    private var fadeGeneration: UInt64 = 0
+
+    private var fadeOutDuration: TimeInterval {
+        NSWorkspace.shared.accessibilityDisplayShouldReduceMotion ? 0 : 0.14
+    }
 
     var onShow: (() -> Void)?
     var onClose: (() -> Void)?
@@ -613,7 +620,7 @@ final class PopoverController: NSObject, NSPopoverDelegate {
     }
 
     func toggle(relativeTo button: NSStatusBarButton) {
-        if popover.isShown {
+        if popover.isShown && !isFadingOut {
             close()
             return
         }
@@ -639,9 +646,27 @@ final class PopoverController: NSObject, NSPopoverDelegate {
     }
 
     func show(relativeTo button: NSStatusBarButton) {
+        fadeGeneration &+= 1
+        let wasFading = isFadingOut
+        isFadingOut = false
+        isFinishingFadeClose = false
         lastClosedByStatusItemAt = 0
         lastClosedEventTimestamp = nil
         anchorButton = button
+        if let popWindow = popover.contentViewController?.view.window {
+            withNoAnimation {
+                popWindow.alphaValue = 1
+                popWindow.ignoresMouseEvents = false
+            }
+        }
+        if wasFading && popover.isShown {
+            withNoAnimation { applyChromeAndAlignment(relativeTo: button) }
+            if !NSApp.isActive || NSApp.keyWindow == nil {
+                popover.contentViewController?.view.window?.makeKey()
+            }
+            onShow?()
+            return
+        }
         hosting.view.layoutSubtreeIfNeeded()
         let fitting = hosting.view.fittingSize
         let shellW = PopoverTuning.shellWidth + popoverGutterX * 2
@@ -661,9 +686,51 @@ final class PopoverController: NSObject, NSPopoverDelegate {
         }
     }
 
-    func close() {
+    func close(immediate: Bool = false) {
         guard popover.isShown else { return }
-        popover.performClose(nil)
+        if immediate || fadeOutDuration == 0 {
+            fadeGeneration &+= 1
+            isFadingOut = false
+            isFinishingFadeClose = true
+            if let popWindow = popover.contentViewController?.view.window {
+                popWindow.alphaValue = 1
+                popWindow.ignoresMouseEvents = false
+            }
+            popover.performClose(nil)
+            isFinishingFadeClose = false
+            return
+        }
+        beginFadeOutClose()
+    }
+
+    private func beginFadeOutClose() {
+        guard popover.isShown, !isFadingOut else { return }
+        guard let popWindow = popover.contentViewController?.view.window else {
+            isFinishingFadeClose = true
+            popover.performClose(nil)
+            isFinishingFadeClose = false
+            return
+        }
+        isFadingOut = true
+        fadeGeneration &+= 1
+        let gen = fadeGeneration
+        let duration = fadeOutDuration
+        popWindow.ignoresMouseEvents = true
+        NSAnimationContext.runAnimationGroup({ ctx in
+            ctx.duration = duration
+            ctx.timingFunction = CAMediaTimingFunction(name: .easeOut)
+            popWindow.animator().alphaValue = 0
+        }, completionHandler: { [weak self] in
+            DispatchQueue.main.async {
+                guard let self = self, self.fadeGeneration == gen else { return }
+                self.isFadingOut = false
+                self.isFinishingFadeClose = true
+                if self.popover.isShown {
+                    self.popover.performClose(nil)
+                }
+                self.isFinishingFadeClose = false
+            }
+        })
     }
 
     private func contentSizeChanged(_ size: CGSize) {
@@ -767,6 +834,9 @@ final class PopoverController: NSObject, NSPopoverDelegate {
     // MARK: NSPopoverDelegate
 
     func popoverShouldClose(_ popover: NSPopover) -> Bool {
+        if isFinishingFadeClose {
+            return true
+        }
         if let buttonWindow = anchorButton?.window {
             // Cover the native 46 pt selection pill overhang around the 42 pt status window.
             let hitRect = buttonWindow.frame.insetBy(dx: -4, dy: -2)
@@ -774,6 +844,13 @@ final class PopoverController: NSObject, NSPopoverDelegate {
                 lastClosedByStatusItemAt = CFAbsoluteTimeGetCurrent()
                 lastClosedEventTimestamp = NSApp.currentEvent?.timestamp
             }
+        }
+        if isFadingOut {
+            return false
+        }
+        if fadeOutDuration > 0 {
+            beginFadeOutClose()
+            return false
         }
         return true
     }
@@ -794,6 +871,13 @@ final class PopoverController: NSObject, NSPopoverDelegate {
     }
 
     func popoverDidClose(_ notification: Notification) {
+        fadeGeneration &+= 1
+        isFadingOut = false
+        isFinishingFadeClose = false
+        if let popWindow = popover.contentViewController?.view.window {
+            popWindow.alphaValue = 1
+            popWindow.ignoresMouseEvents = false
+        }
         removeOverhangMonitor()
         removeEscapeKeyMonitor()
         onClose?()
