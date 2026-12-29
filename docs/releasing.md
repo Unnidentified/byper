@@ -20,6 +20,8 @@ A pre-release never becomes Latest. If one is abandoned, leave it published and 
 
 A pre-release does not bump the cask. `Casks/byper.rb` keeps pointing at the last stable release for the whole beta and rc cycle, so `brew install --cask byper` never hands out a preview. The cask is bumped when the stable release is cut, not before.
 
+When a `byper` change originates in or affects `Unnidentified/pathp` (`Vendor/byper/`), apply the change here as well, cut the corresponding tag or cumulative pre-release, and re-sync `pathp` via `./scripts/sync-byper.sh <tag>` so both repositories stay aligned.
+
 ## Branches
 
 - `main` is always releasable. Everything on it has passed CI.

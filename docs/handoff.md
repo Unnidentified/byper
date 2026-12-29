@@ -66,6 +66,10 @@ Anything that touches the bypass engine needs a real machine with a charger
 attached. There is no way to fake it. If you cannot test it on hardware, say so
 in the PR instead of claiming it works.
 
+### Syncing with pathp
+
+`Unnidentified/pathp` vendors `byper` under `Vendor/byper/`. Every time `byper` code is updated in `pathp`, apply the exact same change to this repository first (or in lockstep), land it on `main` via a PR, publish or tag the release (or cumulative `-rc` pre-release), and re-sync `pathp` using `./scripts/sync-byper.sh <tag>` so `Vendor/byper/` never drifts from upstream.
+
 ## How to work on this repo
 
 ### Forking and upstreaming
