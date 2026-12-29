@@ -336,7 +336,7 @@ final class ByperHostController: NSObject {
         }
         handleTerminationCleanup()
 
-        popover?.close()
+        popover?.close(immediate: true)
         popover = nil
         monitor?.shutdown()
         monitor = nil
