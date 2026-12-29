@@ -28,6 +28,7 @@ When a `byper` change originates in or affects `Unnidentified/pathp` (`Vendor/by
 - `release/X.Y` is cut from `main` when a minor line still needs patches after the next minor has started. Fixes land there first and merge forward into `main`, never the other way round.
 - Work branches are short lived and named `type/short-description`, where type is one of `feat`, `fix`, `docs`, `chore`, `ci`, `refactor`, `test`. They are squash merged and deleted once merged.
 - Tags are never moved after a release is published. The one exception is a mistake caught the same day, and then the release notes say what changed.
+- Open a separate GitHub issue for each distinct fix or feature item before changing code, and close it from the PR description with `Fixes #N` so every landed change stays tracked.
 
 ## Cutting a release
 
