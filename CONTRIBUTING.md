@@ -45,6 +45,7 @@ Run the dev app directly without overwriting `/Applications/byper.app`:
 - Do not use em dashes, en dashes, or emoji in commit messages, docs, comments, or UI strings (CI rejects them).
 - Do not add external dependencies or new Swift files without adding them to `SWIFT_SRC` in [Makefile](Makefile).
 - In docs, use `1.`, `2.`, `3.` only for ordered steps a person follows (restarting at 1 per list); use bullets for everything else.
+- Open a separate GitHub issue for each distinct fix or feature item before implementing it, and link `Fixes #N` in the PR description so landed changes stay tracked for future releases.
 
 ## Hard constraints
 

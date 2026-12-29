@@ -92,6 +92,8 @@ Short lived, named `type/short-description`, where type is one of `feat`, `fix`,
 `docs`, `chore`, `ci`, `refactor`, `test`. Examples: `fix/pill-digit-height`,
 `docs/handoff-rewrite`, `feat/auto-lpm-per-app`.
 
+Open a separate GitHub issue for each distinct fix or feature item first, and close it from its PR description with `Fixes #N` so future releases stay linked to resolved issues.
+
 One concern per branch. If you find an unrelated bug while working, open a
 separate PR for it. A PR that fixes a bug and reformats a file cannot be
 reviewed.
