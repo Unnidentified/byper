@@ -11,6 +11,7 @@ Starting after `v3.2.4`, versions use plain dotted numbers with no `v` prefix (f
 - Switched the popover's outer shell tint from warm brown to neutral frosted grey (`#333432` at `0.48` clear / `0.62` dark, `#333333` solid fallback on macOS 11 to 25 or Reduce Transparency), keeping the inner card (`#291C16`), slider, graph, and controls unchanged ([#103](https://github.com/Unnidentified/byper/pull/103))
 - Added a smooth `0.14` s fade-out animation on popover close (`0` s with Reduce Motion) with generation guards against rapid toggle races ([#108](https://github.com/Unnidentified/byper/pull/108))
 - Dismissed the invisible `1x1` `NSPopover` anchor immediately on close so the menu bar selection pill clears cleanly without lingering during the panel fade-out ([#110](https://github.com/Unnidentified/byper/pull/110))
+- Bypassed fade-out dismissal when switching directly between a host coordinator status item and the popover, deferring sibling mouseDown dismissal until mouseUp ([#118](https://github.com/Unnidentified/byper/pull/118))
 
 </br>
 
@@ -19,6 +20,9 @@ Starting after `v3.2.4`, versions use plain dotted numbers with no `v` prefix (f
 | <img src="https://raw.githubusercontent.com/Unnidentified/byper/main/assets/releases/3.3.2/popover-before.png" width="320" alt="Background-free cutout of the byper 3.3.1 popover with the warm brown tinted Liquid Glass outer shell" /> | <img src="https://raw.githubusercontent.com/Unnidentified/byper/main/assets/releases/3.3.2/popover-after.png" width="320" alt="Background-free cutout of the byper 3.3.2 popover with the neutral frosted grey Liquid Glass outer shell" /> |
 
 #### repo:
+* docs: fix Project layout heading indentation by @Unnidentified in [#120](https://github.com/Unnidentified/byper/pull/120)
+* fix: bypass popover fade on sibling menu switch by @Unnidentified in [#118](https://github.com/Unnidentified/byper/pull/118)
+* chore: bump the cask to 3.3.2 by @Unnidentified in [#116](https://github.com/Unnidentified/byper/pull/116)
 * chore: prepare 3.3.2 release by @Unnidentified in [#114](https://github.com/Unnidentified/byper/pull/114)
 * docs: refresh ui showcase and stale docs by @Unnidentified in [#112](https://github.com/Unnidentified/byper/pull/112)
 * fix: dismiss popover pill immediately on close by @Unnidentified in [#110](https://github.com/Unnidentified/byper/pull/110)
