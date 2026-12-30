@@ -142,7 +142,7 @@ Or grab `byper-installer-<version>.pkg` from [Releases](https://github.com/Unnid
 
 ---
 
- ### Project layout
+### Project layout
 
 ```text
 src/                    ## The engine: main.c (dispatcher + TUI), powerui.m (PowerUIAgent
