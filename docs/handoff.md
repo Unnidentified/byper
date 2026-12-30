@@ -180,7 +180,8 @@ tested on.
 | `src/prefs.c` | The `com.gefaass.byper` settings domain, shared with the app |
 | `src/session.c` | CSV session logger, same file name and columns as the app |
 | `src/automation.c` | Platform probes, caffeinate, the lid sleep switch, the automation runner |
-| `src/app/AppDelegate.swift` | Status item, popover lifecycle, hotkey, appearance KVO, privileged install |
+| `src/app/ByperHostController.swift` | Status item, popover lifecycle, hotkey, appearance KVO, GUI lockfile, teardown |
+| `src/app/AppDelegate.swift` | Standalone app wrapper around `ByperHostController` and intents bridge |
 | `src/app/BatteryMonitor.swift` | Observable state, polling, automations, presets, logger |
 | `src/app/BatteryDropdownView.swift` | Popover content |
 | `src/app/GlassPopover.swift` | Glass shell, notched outline, sunken card, popover controller, core tuning |
@@ -259,9 +260,12 @@ negative values as unsigned two's complement.
 
 ## The app
 
-`AppDelegate.swift` owns the status item and the popover lifecycle.
-`BatteryMonitor.swift` is the observable state hub. `BatteryDropdownView.swift`
-is the popover content. `CLIEngineBridge.swift` runs the CLI and decodes JSON.
+`ByperHostController.swift` owns the status item, popover lifecycle, global
+hotkey, appearance observer, GUI lockfile, and termination cleanup.
+`AppDelegate.swift` wraps it for standalone runs and wires
+`ByperIntentsBridge.monitorProvider`. `BatteryMonitor.swift` is the observable
+state hub. `BatteryDropdownView.swift` is the popover content.
+`CLIEngineBridge.swift` runs the CLI and decodes JSON.
 
 Polling:
 
@@ -279,16 +283,18 @@ bypass on, off and toggle on macOS 13 and later.
 ### The popover
 
 On macOS 26 and later the shell and its notch are one continuous Liquid Glass
-shape, hosted in a native `.transient` `NSPopover` anchored under the status
-item with `NSPopoverFrame`'s sibling `NSGlassView` hidden so only the custom
-shell draws. AppKit owns the menu bar selection pill, click tracking, and
-transient dismissal. The notch is spliced into the same path as the body, so the
-two read as one piece. Two separate glass views would show a seam.
+shape with a neutral frosted grey tint (`#333432`), hosted in a borderless
+non-activating `NSPanel` (`ByperPopoverPanel`). An invisible `1x1`
+`.applicationDefined` `NSPopover` anchored under the status item lets AppKit
+draw the menu bar selection pill while clearing immediately on close, fading
+smoothly (`0.14` s, `0` s with Reduce Motion), and keeping active app windows
+focused. The notch is spliced into the same path as the body, so the two read as
+one piece. Two separate glass views would show a seam.
 
-The popover window is `hasShadow = false` on purpose. AppKit derives the
-window shadow from the alpha channel, and a partly transparent shell makes it
-fall back to a rectangular mask, which paints a hard square behind the rounded
-corners. `invalidateShadow()` does not fix it. The glass supplies its own depth.
+The popover panel is `hasShadow = false` on purpose. AppKit derives the window
+shadow from the alpha channel, and a partly transparent shell makes it fall back
+to a rectangular mask, which paints a hard square behind the rounded corners.
+`invalidateShadow()` does not fix it. The glass supplies its own depth.
 
 The inner card is opaque and sits on the glass as a sunken panel (`CardRoundedRect`
 with minimal `1` top-right corner matched to the shell and `15` on the other three
@@ -296,8 +302,8 @@ corners; outer shell uses `15` on bottom-right and `26` on the left): a dark rim
 above, a light rim below, and an inner shadow clipped to the card. It is not
 part of the glass and must not be given a `.glassEffect`.
 
-Reduce Transparency, or a system older than macOS 26, falls back to the dark
-solid shell.
+Reduce Transparency, or a system older than macOS 26, falls back to the opaque
+neutral dark solid shell (`solidShell`, `#333333`).
 
 Every tunable lives in `PopoverTuning` and its three extensions. Change the
 constant there so the value stays in one place. The current values:
@@ -320,8 +326,8 @@ constant there so the value stays in one place. The current values:
 | `cardCornerRadius` | 15 |
 | `innerShadowOpacity` / `Radius` / `OffsetY` | 0.45 / 6 / 3 |
 | `rimShadowOpacity` / `rimLightOpacity` | 0.40 / 0.30 |
-| `closeDuration` | 0.13, or 0.10 with Reduce Motion |
-| `shellStyle` | `.clear`, brown tint at 0.20. `.dark` is 0.45 |
+| `fadeOutDuration` | 0.14, or 0 with Reduce Motion |
+| `shellStyle` | `.clear`, neutral frosted grey (`#333432`) at 0.48. `.dark` is 0.62 |
 
 ### The menu bar icon
 
@@ -350,7 +356,7 @@ should not be any again.
   both the charge and the track. The idle pill knocks the number out at 0.85.
 
 The drawing handler reads `NSAppearance.currentDrawing()` to decide light or
-dark. `AppDelegate` observes `button.window.effectiveAppearance` (falling back
+dark. `ByperHostController` observes `button.window.effectiveAppearance` (falling back
 to `button.effectiveAppearance` if `window` is nil), filters to `.vibrantDark`
 and `.vibrantLight`, and calls `refreshIcon()` when the value changes. That is
 the wallpaper signal. `NSApp.effectiveAppearance` follows the system mode, not
@@ -400,12 +406,12 @@ automations are driven.
 
 ## Current state
 
-- `main` is past `3.2.6` (PR #78 native `NSPopover`, aligned corners, locked synchronous resize, and second-click freeze fix), cask bump PR #79, and release-note style PR #81.
-- The latest stable release is `3.2.6`. Assets: `byper-installer-3.2.6.pkg`, `byper-installer-3.2.6.dmg`, and lowercase `sha256sums.txt`. Releases starting at `3.2.5` use plain dotted tags with no `v` prefix, lowercase `sha256sums.txt`, monotonic integer `CFBundleVersion`, and release notes extracted from [changelog.md](changelog.md) by `scripts/extract-changelog.py`. Historical releases through `v3.2.4` retain their `v`-prefixed tags.
-- `v3.1.0` and the three `v3.1.0-beta.N` releases are pre-releases. A pre-release never becomes Latest, so the stable line moved on to `3.1.1`, `3.2.1`, `3.2.3` (`3.2.2` was withdrawn and skipped), `v3.2.4`, `3.2.5`, and `3.2.6`. `v3.2.0` was withdrawn to `v3.2.0-beta.1`.
-- `src/app/Info.plist` (`CFBundleShortVersionString`) and the `BYPER_VERSION` default in `pkg/build_pkg.sh` are both `3.2.6`, and `CFBundleVersion` is `25`. Bump them together when cutting a release; the CLI reads `CFBundleShortVersionString` at build time.
-- `Casks/byper.rb` is `3.2.6` and carries the `byper-installer-3.2.6.pkg` sha256, `b06ca64b06e225eacf6411850449304999d0d408a8cf7f2d512e1617c2f2a962`. It tracks stable releases using plain dotted download tags (no `v` prefix for `3.2.5` and newer).
-- CI is `.github/workflows/ci.yml`: `changes` (diff filter), `checks` (PR title, shell syntax and shellcheck, plist, cask, version sources, Makefile sources, CLI help, JSON fields, changelog extractor syntax, dashes, emoji, no installer artifacts, no `VANILLA`, workflow YAML, docs links and anchors), `compile` (`make all`, artifact checks, CLI smoke test), and `security` (Clang static analyzer, ASan/UBSan).
+- `main` is past `3.3.1` with host-window focus preservation (`#101`), the neutral frosted grey Liquid Glass shell (`#103`), smooth fade-out (`#108`), and immediate pill dismissal (`#110`).
+- The latest stable release is `3.3.1`. Assets: `byper-installer-3.3.1.pkg`, `byper-installer-3.3.1.dmg`, and lowercase `sha256sums.txt`. Releases starting at `3.2.5` use plain dotted tags with no `v` prefix, lowercase `sha256sums.txt`, monotonic integer `CFBundleVersion`, and release notes extracted from [changelog.md](changelog.md) by `scripts/extract-changelog.py`. Historical releases through `v3.2.4` retain their `v`-prefixed tags.
+- `v3.1.0` and the three `v3.1.0-beta.N` releases are pre-releases. A pre-release never becomes Latest, so the stable line moved on to `3.1.1`, `3.2.1`, `3.2.3` (`3.2.2` was withdrawn and skipped), `v3.2.4`, `3.2.5`, `3.2.6`, `3.3.0`, and `3.3.1`. `v3.2.0` was withdrawn to `v3.2.0-beta.1`.
+- `src/app/Info.plist` (`CFBundleShortVersionString`) and the `BYPER_VERSION` default in `pkg/build_pkg.sh` are both `3.3.1`, and `CFBundleVersion` is `27`. Bump them together when cutting a release; the CLI reads `CFBundleShortVersionString` at build time.
+- `Casks/byper.rb` is `3.3.1` and carries the `byper-installer-3.3.1.pkg` sha256. It tracks stable releases using plain dotted download tags (no `v` prefix for `3.2.5` and newer).
+- CI is `.github/workflows/ci.yml`: `changes` (diff filter), `checks` (PR title, shell syntax and shellcheck, plist, cask, version sources, Makefile sources, CLI help, JSON fields, changelog extractor syntax, dashes, emoji, no installer artifacts, no `VANILLA`, workflow YAML, docs links and anchors), `compile` (`make all` on `macos-latest`), and `security` (Clang static analyzer on `arm64`, ASan/UBSan on `macos-15-intel`).
 - Build is `.github/workflows/build.yml`, manual, with `version`, `release`, and `prerelease` inputs. It verifies the package and lowercase `sha256sums.txt` and extracts release notes from [changelog.md](changelog.md). It is not triggered by pushes.
 
 ## Known issues
@@ -418,7 +424,7 @@ some are API notes, and none of them are urgent.
   `|` cannot corrupt the XML, and a missing `<title>` tag fails loudly). Do not
   edit the title by hand.
 - The status item button's `effectiveAppearance` fires a storm of `Aqua`,
-  `DarkAqua` and `Vibrant*` values on click. `AppDelegate` observes
+  `DarkAqua` and `Vibrant*` values on click. `ByperHostController` observes
   `button.window.effectiveAppearance` instead, filters to the vibrant pair, and
   guards against repeats so it does not re-render on click. Do not widen that
   filter.

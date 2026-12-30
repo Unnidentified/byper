@@ -2,12 +2,12 @@
 
 ## Supported Versions
 
-Security fixes are released on the latest `3.2.x` version on `main`.
+Security fixes are released on the latest `3.3.x` version on `main`.
 
 | Version | Supported |
 |---|---|
-| `3.2.x` | Yes |
-| `< 3.2.0` | No |
+| `3.3.x` | Yes |
+| `< 3.3.0` | No |
 
 ## Privilege Model and Trust Boundaries
 
