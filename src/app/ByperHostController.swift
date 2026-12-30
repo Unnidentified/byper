@@ -479,8 +479,8 @@ final class ByperHostController: NSObject {
         }
     }
 
-    func closePopover() {
-        popover?.close()
+    func closePopover(immediate: Bool = false) {
+        popover?.close(immediate: immediate)
     }
 
     func togglePopover() {

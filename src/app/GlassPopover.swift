@@ -586,6 +586,8 @@ final class PopoverController: NSObject, NSWindowDelegate {
     private var lastClosedEventTimestamp: TimeInterval?
     private var localMonitor: Any?
     private var globalMonitor: Any?
+    private var deferredMouseUpLocalMonitor: Any?
+    private var deferredMouseUpGlobalMonitor: Any?
     private var escapeKeyMonitor: Any?
     private var appDeactivateObserver: NSObjectProtocol?
     private var isClosing = false
@@ -597,6 +599,8 @@ final class PopoverController: NSObject, NSWindowDelegate {
 
     var isShown: Bool { panel.isVisible && !isClosing }
 
+    var onWillShow: (() -> Void)?
+    var shouldDeferDismissOnMouseDown: ((NSEvent) -> Bool)?
     var onShow: (() -> Void)?
     var onClose: (() -> Void)?
 
@@ -664,6 +668,8 @@ final class PopoverController: NSObject, NSWindowDelegate {
     }
 
     func show(relativeTo button: NSStatusBarButton) {
+        onWillShow?()
+        removeDismissMonitors()
         closeGeneration &+= 1
         isClosing = false
         lastClosedByStatusItemAt = 0
@@ -677,6 +683,7 @@ final class PopoverController: NSObject, NSWindowDelegate {
         let target = NSSize(width: shellW, height: initialHeight)
 
         withNoAnimation {
+            panel.animator().alphaValue = 1
             panel.alphaValue = 1
             panel.ignoresMouseEvents = false
             hosting.view.frame = NSRect(origin: .zero, size: target)
@@ -725,10 +732,13 @@ final class PopoverController: NSObject, NSWindowDelegate {
         if immediate || fadeOutDuration == 0 {
             closeGeneration &+= 1
             isClosing = false
-            panel.alphaValue = 1
-            panel.ignoresMouseEvents = false
-            if panel.isVisible {
-                panel.orderOut(nil)
+            withNoAnimation {
+                if panel.isVisible {
+                    panel.orderOut(nil)
+                }
+                panel.animator().alphaValue = 1
+                panel.alphaValue = 1
+                panel.ignoresMouseEvents = false
             }
             return
         }
@@ -756,6 +766,12 @@ final class PopoverController: NSObject, NSWindowDelegate {
     }
 
     func windowDidResignKey(_ notification: Notification) {
+        if let event = NSApp.currentEvent,
+           (event.type == .leftMouseDown || event.type == .rightMouseDown),
+           shouldDeferDismissOnMouseDown?(event) == true {
+            armDeferredMouseUpDismiss()
+            return
+        }
         if panel.isVisible && !isClosing {
             close()
         }
@@ -844,11 +860,19 @@ final class PopoverController: NSObject, NSWindowDelegate {
                 self.close()
                 return nil
             }
+            if self.shouldDeferDismissOnMouseDown?(event) == true {
+                self.armDeferredMouseUpDismiss()
+                return event
+            }
             self.close()
             return event
         }
-        globalMonitor = NSEvent.addGlobalMonitorForEvents(matching: [.leftMouseDown, .rightMouseDown]) { [weak self] _ in
+        globalMonitor = NSEvent.addGlobalMonitorForEvents(matching: [.leftMouseDown, .rightMouseDown]) { [weak self] event in
             guard let self = self, self.panel.isVisible && !self.isClosing else { return }
+            if self.shouldDeferDismissOnMouseDown?(event) == true {
+                self.armDeferredMouseUpDismiss()
+                return
+            }
             self.close()
         }
         escapeKeyMonitor = NSEvent.addLocalMonitorForEvents(matching: .keyDown) { [weak self] event in
@@ -869,6 +893,12 @@ final class PopoverController: NSObject, NSWindowDelegate {
             queue: .main
         ) { [weak self] _ in
             guard let self = self, self.panel.isVisible && !self.isClosing else { return }
+            if let event = NSApp.currentEvent,
+               (event.type == .leftMouseDown || event.type == .rightMouseDown),
+               self.shouldDeferDismissOnMouseDown?(event) == true {
+                self.armDeferredMouseUpDismiss()
+                return
+            }
             self.close()
         }
     }
@@ -889,6 +919,37 @@ final class PopoverController: NSObject, NSWindowDelegate {
         if let obs = appDeactivateObserver {
             NotificationCenter.default.removeObserver(obs)
             appDeactivateObserver = nil
+        }
+        clearDeferredMouseUpMonitors()
+    }
+
+    private func armDeferredMouseUpDismiss() {
+        clearDeferredMouseUpMonitors()
+        deferredMouseUpLocalMonitor = NSEvent.addLocalMonitorForEvents(matching: [.leftMouseUp, .rightMouseUp]) { [weak self] event in
+            self?.handleDeferredMouseUp()
+            return event
+        }
+        deferredMouseUpGlobalMonitor = NSEvent.addGlobalMonitorForEvents(matching: [.leftMouseUp, .rightMouseUp]) { [weak self] _ in
+            self?.handleDeferredMouseUp()
+        }
+    }
+
+    private func handleDeferredMouseUp() {
+        clearDeferredMouseUpMonitors()
+        DispatchQueue.main.async { [weak self] in
+            guard let self = self, self.isShown else { return }
+            self.close()
+        }
+    }
+
+    private func clearDeferredMouseUpMonitors() {
+        if let mon = deferredMouseUpLocalMonitor {
+            NSEvent.removeMonitor(mon)
+            deferredMouseUpLocalMonitor = nil
+        }
+        if let mon = deferredMouseUpGlobalMonitor {
+            NSEvent.removeMonitor(mon)
+            deferredMouseUpGlobalMonitor = nil
         }
     }
 
