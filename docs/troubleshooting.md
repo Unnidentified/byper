@@ -108,14 +108,13 @@ make clean && make all
 
 ## Popover does not resize or bounces when a row expands
 
-The popover uses a fixed-width native `NSPopover` with
-`hosting.sizingOptions = []`. `GlassShell` measures `content` directly via
-`PopoverSizeKey` (keeping the greedy `Color.clear` glass layer inside
-`.background(shell)`), and `PopoverController.applySize` updates
-`popover.contentSize` and re-pins the top edge inside one zero-duration
-`CATransaction` / `NSAnimationContext`. Do not re-enable
-`[.preferredContentSize]` or add staggered `refit()` timers, or AppKit will
-resize the window with unrounded heights and drop it 7 pt before snapping back.
+The popover uses a fixed-width borderless non-activating `NSPanel` (`ByperPopoverPanel`)
+paired with `hosting.sizingOptions = []`. `GlassShell` measures `content` directly
+via `PopoverSizeKey` (keeping the greedy `Color.clear` glass layer inside
+`.background(shell)`), and `PopoverController.applySize` updates the panel frame
+and re-pins the top edge inside one zero-duration `CATransaction` /
+`NSAnimationContext`. Do not re-enable `[.preferredContentSize]` or add staggered
+`refit()` timers, or AppKit will resize the window with unrounded heights.
 
 ## Timers stall with a menu open or the screen asleep
 
@@ -127,16 +126,16 @@ uses `.default` and stalls while a menu tracks the cursor.
 The window shadow. AppKit derives it from the window's alpha channel, and a
 partly transparent glass shell makes it fall back to a rectangular mask, which
 paints a square behind the rounded corners. `invalidateShadow()` does not fix
-it. `PopoverController.applyChromeAndAlignment` sets `popWindow.hasShadow = false`
-for this reason. If the rectangle comes back, something re-enabled the shadow
-or added a background to the hosting view.
+it. `PopoverController.init` sets `panel.hasShadow = false` for this reason. If
+the rectangle comes back, something re-enabled the shadow or added a background
+to the hosting view.
 
-## The glass looks like flat grey plastic
+## The glass looks too light or too opaque
 
-`PopoverTuning.shellStyle` is `.clear`, which is a brown tint at 0.20. On a very
-light wallpaper that can read as grey. Switch to `.dark` for a 0.45 tint, which
-keeps the old dark look. Both presets have to hold up under System Settings,
-Appearance, Liquid Glass, in both Clear and Tinted.
+`PopoverTuning.shellStyle` is `.clear` with a neutral frosted grey tint
+(`#333432` at `0.48` opacity). Switch to `.dark` (`0.62` opacity) for a darker
+shell over very bright wallpapers. Both presets have to hold up under System
+Settings, Appearance, Liquid Glass, in both Clear and Tinted.
 
 ## The menu bar icon does not follow the wallpaper
 

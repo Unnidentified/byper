@@ -162,10 +162,13 @@ the file is created there and chowned to that user.
 
 ## The app
 
-`src/app/AppDelegate.swift` owns the status item and the popover lifecycle.
-`BatteryMonitor.swift` is the observable state hub. `BatteryDropdownView.swift`
-is the popover content. `CLIEngineBridge.swift` runs the CLI and decodes its
-JSON.
+`src/app/ByperHostController.swift` owns the status item, popover lifecycle,
+global hotkey, appearance observer, App Nap assertion, `/tmp/byp_gui.<uid>.lock`
+presence lockfile, and termination cleanup. `src/app/AppDelegate.swift` delegates
+standalone app lifecycle to `ByperHostController` and wires
+`ByperIntentsBridge.monitorProvider`. `BatteryMonitor.swift` is the observable
+state hub. `BatteryDropdownView.swift` is the popover content.
+`CLIEngineBridge.swift` runs the CLI and decodes its JSON.
 
 The app polls the CLI every 2s while the popover is open. In the background a
 4s timer runs an IOKit read only, with no CLI subprocess. The first poll is
@@ -176,19 +179,21 @@ menus track the cursor or the screen sleeps.
 ### The popover chrome
 
 `GlassPopover.swift` holds the popover chrome. On macOS 26 and later the shell
-and its notch are one continuous Liquid Glass shape, drawn by
-`NotchedRoundedRect` and hosted in a native `.transient` `NSPopover` anchored
-under the status item. AppKit owns the menu bar selection pill, click tracking,
-and transient dismissal, while `NSPopoverFrame`'s sibling `NSGlassView`
-backdrop is hidden so only the custom shell draws. The notch is spliced into
-the same path as the body, so the two read as one piece. The inner card is
-opaque and sits on the glass as a sunken panel using `CardRoundedRect` (sharp
-`1` top-right corner matched to the outer shell, `15` on the other three
-corners; the outer shell matches `15` on bottom-right and keeps `26` on the
-left). Reduce Transparency, or an older system, falls back to the dark solid
-shell.
+and its notch are one continuous Liquid Glass shape with a neutral frosted grey
+tint (`#333432` at `0.48` opacity), drawn by `NotchedRoundedRect` and hosted in a
+borderless non-activating `NSPanel` (`ByperPopoverPanel`). An invisible `1x1`
+`.applicationDefined` `NSPopover` anchored under the status item lets AppKit
+draw the native menu bar selection pill while clearing immediately on close,
+fading smoothly (`0.14` s, `0` s with Reduce Motion), and keeping any active app
+window focused. The notch is spliced into the same path as the body, so the two
+read as one piece. The inner card is opaque and sits on the glass as a sunken
+panel using `CardRoundedRect` (sharp `1` top-right corner matched to the outer
+shell, `15` on the other three corners; the outer shell matches `15` on
+bottom-right and keeps `26` on the left). Reduce Transparency, or an older
+system, falls back to the opaque neutral dark solid shell (`solidShell`,
+`#333333`).
 
-The popover window sets `hasShadow = false`. AppKit derives the window shadow
+The popover panel sets `hasShadow = false`. AppKit derives the window shadow
 from the alpha channel, and a partly transparent shell makes it fall back to a
 rectangular mask, which paints a hard square behind the rounded corners.
 `invalidateShadow()` does not correct it, so the glass supplies its own depth.
@@ -196,10 +201,7 @@ rectangular mask, which paints a hard square behind the rounded corners.
 `PopoverController` disables `NSHostingController.sizingOptions` so AppKit
 never asynchronously resizes the popover with unrounded sizes, and drives all
 resizes and top-edge pinning synchronously from `PopoverSizeKey` inside a
-zero-duration `CATransaction` / `NSAnimationContext`. It also adds transparent
-gutters (`popoverGutterX = 18`, `popoverGutterTop = 6`) so macOS 26's
-`_NSPopoverWindow` corner clip never shaves the minimal `1` pt outer top-right
-corner.
+zero-duration `CATransaction` / `NSAnimationContext`.
 
 Every tunable lives in `PopoverTuning` in `GlassPopover.swift`, with the
 per-region constants split into `PopoverTuning+Outline.swift`,
@@ -242,15 +244,14 @@ completions.
 
 ## Upstream contract for `pathp`
 
-This section records the factual boundaries of `byper` as published today so a
-future consumer such as `Unnidentified/pathp` can pin releases and reason about
-side effects without guessing how integration will work.
+This section records the factual boundaries of `byper` as published and vendored
+by `Unnidentified/pathp` (`Vendor/byper/`).
 
 ### Release and artifact pinning
 
 - Version source of truth is `src/app/Info.plist`: `CFBundleShortVersionString`
-  holds the dotted release version (currently `3.2.6`) and `CFBundleVersion`
-  holds a monotonic plain integer (currently `25`) that increments on every
+  holds the dotted release version (currently `3.3.1`) and `CFBundleVersion`
+  holds a monotonic plain integer (currently `27`) that increments on every
   release.
 - Release tags starting at `3.2.5` use plain dotted versions with no `v`
   prefix; historical releases through `v3.2.4` keep their existing `v` tags.
@@ -281,8 +282,9 @@ Read-only inventory of the existing files by responsibility:
   `src/app/install_helper.c`.
 - Headless CLI bridge and state: `src/app/CLIEngineBridge.swift` and
   `src/app/BatteryMonitor.swift`.
-- Standalone menu bar and popover UI: `src/app/AppDelegate.swift`,
-  `src/app/GlassPopover.swift`, `src/app/PopoverTuning+Outline.swift`,
+- Hosted and standalone menu bar lifecycle: `src/app/ByperHostController.swift`,
+  `src/app/AppDelegate.swift`, `src/app/GlassPopover.swift`,
+  `src/app/PopoverTuning+Outline.swift`,
   `src/app/PopoverTuning+Depth.swift`, `src/app/PopoverTuning+TopBar.swift`,
   `src/app/BatteryDropdownView.swift`, `src/app/BatteryPillIcon.swift`, and
   `src/app/ByperIntents.swift`.
@@ -300,8 +302,9 @@ Read-only inventory of the existing files by responsibility:
   `/tmp/byp_lldb.lock` (never unlink it while synchronizing; `flock()` releases
   automatically on close), `/tmp/byp_cmd_<pid>_<time>.lldb`,
   `/tmp/byp_lldb_debug.log`, `/tmp/byp_caffeine.<uid>.pid`,
-  `/tmp/byp_app_caffeine.<uid>`, `/tmp/byp_auto_run.<uid>.pid`, and
-  `/tmp/byp_auto_run.<uid>.lock`.
+  `/tmp/byp_app_caffeine.<uid>`, `/tmp/byp_auto_run.<uid>.pid`,
+  `/tmp/byp_auto_run.<uid>.lock`, `/tmp/byp_gui.<uid>.pid`, and
+  `/tmp/byp_gui.<uid>.lock`.
 - `pmset -a disablesleep` is tracked with `byp_lid_sleep_owned` so only flags
   written by `byper` are cleared again.
 - Quit and shutdown cleanup invariants: `saveStateAndQuit()` in
@@ -311,16 +314,12 @@ Read-only inventory of the existing files by responsibility:
   `CLIEngineBridge.setLidSleep(armed: false)` (matching `byper lid off`), and
   releases active bypass or slow-charge holds when opted in.
 
-### Open decisions
+### Integration with `pathp`
 
-The following integration choices are intentionally undecided:
-
-- Consumption method: vendored source, git submodule, prebuilt CLI or app
-  wrapper, or co-installed companion app.
-- UI hosting: keeping the standalone status-item pill and popover versus hosting
-  inside a `pathp` `NSMenu`, standalone window, or `AppModule`.
-- Handling `arm64`-only, SUID, and SIP requirements inside a universal non-root
-  host (gating, hiding, or install flow).
-- Preference domain (keeping `com.gefaass.byper` versus migrating or
-  namespacing keys) and whether `byper` keeps shipping standalone releases and
-  the Homebrew cask alongside `pathp`.
+- `pathp` vendors `byper` under `Vendor/byper/` via `./scripts/sync-byper.sh <tag>`.
+- `ByperHostController` runs inside `pathp`'s `ByperModule` on `arm64`, preserving
+  its own status-item pill and popover while coordinating same-process dismissal
+  with `pathp`'s menu bar panel.
+- Both apps share `com.gefaass.byper` preferences and `/usr/local/bin/byper`
+  (installed via `byper-installer install-cli-only`), while `byper` continues
+  shipping standalone releases and `Casks/byper.rb`.

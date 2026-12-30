@@ -1,6 +1,6 @@
 # Menu Bar UI and Features
 
-This guide covers how the `byper.app` menu bar icon, notched Liquid Glass popover, and interactive `byper` terminal TUI look and work across background tones and macOS transparency settings. The popover screenshots were captured from `3.2.6` with no windows behind the glass and the native `.transient` `NSPopover` selection pill (`tui-monitor.png` is from the unchanged terminal dashboard layout at `78%`).
+This guide covers how the `byper.app` menu bar icon, notched Liquid Glass popover, and interactive `byper` terminal TUI look and work across background tones and macOS transparency settings. The popover screenshots were captured from `3.3.2` (`main`) with the neutral frosted grey glass shell, no windows behind the glass, and the native macOS menu bar selection pill (`tui-monitor.png` is from the unchanged terminal dashboard layout at `78%`).
 
 ## Gallery
 
@@ -8,9 +8,9 @@ This guide covers how the `byper.app` menu bar icon, notched Liquid Glass popove
 
 Generated with `scripts/make_release_cutout.py` in the `#2c2c2c` deeper-pill cutout style with layered drop shadows and preserved Display P3 color metadata. See [Showcase screenshots](../releasing.md#showcase-screenshots) for capture conditions and repeatable commands.
 
-| Collapsed popover (`3.2.6`, cutout) |
+| Collapsed popover (`3.3.2`, cutout) |
 | :---: |
-| <img src="popover-cutout.png" width="340" alt="Background-free cutout of the byper 3.2.6 popover with a #2c2c2c menu bar selection pill, layered drop shadow, orange 88 battery icon, 26 pt master rail with equal 8 pt side gaps and concentric 18 pt knob, minimal 1 pt top-right corner, 15 pt bottom-right corner, and bold power button"> |
+| <img src="popover-cutout.png" width="340" alt="Background-free cutout of the byper 3.3.2 popover with a #2c2c2c menu bar selection pill, layered drop shadow, orange 29 battery icon, neutral frosted grey Liquid Glass shell, 26 pt master rail with equal 8 pt side gaps and concentric 18 pt knob, minimal 1 pt top-right corner, 15 pt bottom-right corner, and bold power button"> |
 
 Every multi-column row below pairs screenshots of the same app state at identical pixel dimensions (`600 x 620` px) so cells align without blank padding.
 
@@ -18,9 +18,9 @@ Every multi-column row below pairs screenshots of the same app state at identica
 
 | Black background | Darker background |
 |---|---|
-| <img src="popover-black.png" width="300" alt="The byper 3.2.6 popover collapsed over a black background, showing the native menu bar pill with orange 88 battery icon, notched Liquid Glass shell, master slider, battery temperature graph, charger readout, and four rows"> | <img src="popover-dark.png" width="300" alt="The byper 3.2.6 popover collapsed over a darker forest background, showing the native menu bar selection pill with orange 88 battery icon and warm tinted Liquid Glass shell"> |
+| <img src="popover-black.png" width="300" alt="The byper 3.3.2 popover collapsed over a black background, showing the native menu bar pill with orange 29 battery icon, neutral frosted grey Liquid Glass shell, master slider, battery temperature graph, charger readout, and four rows"> | <img src="popover-dark.png" width="300" alt="The byper 3.3.2 popover collapsed over a darker forest background, showing the native menu bar selection pill with orange 29 battery icon and neutral frosted grey Liquid Glass shell"> |
 | **Mixed background** | **Lighter background** |
-| <img src="popover-mixed.png" width="300" alt="The byper 3.2.6 popover collapsed over a mixed light and dark background, showing Liquid Glass refraction across bright and dark areas behind the notched shell"> | <img src="popover-light.png" width="300" alt="The byper 3.2.6 popover collapsed over a light background, showing light menu bar pill adaptation and Liquid Glass contrast"> |
+| <img src="popover-mixed.png" width="300" alt="The byper 3.3.2 popover collapsed over a mixed light and dark background, showing Liquid Glass refraction across bright and dark areas behind the notched shell"> | <img src="popover-light.png" width="300" alt="The byper 3.3.2 popover collapsed over a light background, showing light menu bar pill adaptation and Liquid Glass contrast"> |
 
 ### Liquid Glass and transparency levels
 
@@ -28,19 +28,19 @@ Captured in the same collapsed state on the same mixed background (`jamespopsys/
 
 | Clear (`NSGlassTintAmount = 0`) | Balanced (`NSGlassTintAmount = 0.5`) |
 |---|---|
-| <img src="glass-clear.png" width="300" alt="The byper 3.2.6 popover with macOS Liquid Glass set to Clear (NSGlassTintAmount = 0) over the mixed background, showing maximum background refraction through the shell rim"> | <img src="glass-balanced.png" width="300" alt="The byper 3.2.6 popover with macOS Liquid Glass set to Balanced (NSGlassTintAmount = 0.5) over the mixed background, showing moderate frosting across the shell rim"> |
+| <img src="glass-clear.png" width="300" alt="The byper 3.3.2 popover with macOS Liquid Glass set to Clear (NSGlassTintAmount = 0) over the mixed background, showing background refraction through the neutral frosted grey shell rim"> | <img src="glass-balanced.png" width="300" alt="The byper 3.3.2 popover with macOS Liquid Glass set to Balanced (NSGlassTintAmount = 0.5) over the mixed background, showing moderate frosting across the shell rim"> |
 | **Tinted (`NSGlassTintAmount = 1`)** | **Reduce Transparency on (solid fallback)** |
-| <img src="glass-tinted.png" width="300" alt="The byper 3.2.6 popover with macOS Liquid Glass set to Tinted (NSGlassTintAmount = 1) over the mixed background, showing darker frosted glass"> | <img src="glass-solid.png" width="300" alt="The byper 3.2.6 popover with macOS Reduce Transparency enabled over the mixed background, falling back to the opaque dark solid shell"> |
+| <img src="glass-tinted.png" width="300" alt="The byper 3.3.2 popover with macOS Liquid Glass set to Tinted (NSGlassTintAmount = 1) over the mixed background, showing stronger frosted glass"> | <img src="glass-solid.png" width="300" alt="The byper 3.3.2 popover with macOS Reduce Transparency enabled over the mixed background, falling back to the opaque neutral dark solid shell"> |
 
 ### Expanded states and Terminal TUI
 
 | Expanded rows (darker background) |
 |---|
-| <img src="popover-expanded.png" width="300" alt="The byper 3.2.6 popover with Byper, Powersave, and Caffeinate expanded to show Off on exit, Per app, On bypass, On lid close, On charger, and Per app"> |
+| <img src="popover-expanded.png" width="300" alt="The byper 3.3.2 popover with Byper, Powersave, and Caffeinate expanded to show Off on exit, Per app, On bypass, On lid close, On charger, and Per app"> |
 
 | Settings and session logger (mixed background) |
 |---|
-| <img src="popover-settings.png" width="300" alt="The byper 3.2.6 popover with Settings expanded to show Auto Bypass on Connect, Auto Bypass at Login, Auto Bypass on Display, Logger with Live session CSV subtitle, and full-width Export CSV button"> |
+| <img src="popover-settings.png" width="300" alt="The byper 3.3.2 popover with Settings expanded to show Auto Bypass on Connect, Auto Bypass at Login, Auto Bypass on Display, Logger with Live session CSV subtitle, and full-width Export CSV button"> |
 
 | Terminal TUI (`byper`) |
 |---|
@@ -52,7 +52,7 @@ Captured in the same collapsed state on the same mixed background (`jamespopsys/
 
 As shown in **Collapsed popover across backgrounds** above:
 
-- **Menu bar pill**: Draws natively at 12 pt (`25.5 x 12` point design space) to match the system battery icon, with continuous squircle corners, semibold percentage digits, a lightning bolt while charging, intentional mode colours (green charging, copper bypass, gold Low Power Mode, red at 20% or below, monochrome idle), and automatic light/dark adaptation across dark, black, mixed, and light menu bar wallpapers. On `3.2.6+`, the selection highlight capsule comes directly from macOS via a native `.transient` `NSPopover`.
+- **Menu bar pill**: Draws natively at 12 pt (`25.5 x 12` point design space) to match the system battery icon, with continuous squircle corners, semibold percentage digits, a lightning bolt while charging, intentional mode colours (green charging, copper bypass, gold Low Power Mode, red at 20% or below, monochrome idle), and automatic light/dark adaptation across dark, black, mixed, and light menu bar wallpapers. The selection highlight capsule comes directly from macOS via an invisible `1x1` `.applicationDefined` `NSPopover` anchor paired with `ByperPopoverPanel` so it clears immediately on close without stealing focus from active windows.
 - **Top bar**: Shows a notched Liquid Glass shell (`231 pt` wide; minimal `1` pt top-right corner on both shell and inner card, `15` pt bottom-right corner on both, `26` pt outer / `15` pt inner left corners), a top status progress bar (kept `11 pt` from the left edge to clear the top-left curve, matching the active battery/mode state), the current battery percentage, and a bold height-matched power button `14` pt clear of the percentage to quit `byper.app`.
 - **Master slider (left)**: A `26 pt` vertical rail with equal `8 pt` side gaps and a concentric `18 pt` knob (`4 pt` from the cap and sides). Dragging it down progressively dims and disables active controls (`Byper`, `Powersave`, `Caffeinate`, and `Settings`). At the bottom it snapshots the active state; sliding it back to the top restores your previous toggles.
 - **Temperature graph**: Displays a 24-point battery temperature curve (`°C`) and an elapsed timer (`0.00s`) while a `PowerUIAgent` bypass switch is in flight.
@@ -62,10 +62,10 @@ As shown in **Collapsed popover across backgrounds** above:
 
 As shown in **Liquid Glass and transparency levels** above:
 
-- **Clear (`NSGlassTintAmount = 0`)**: Keeps `byper`'s subtle warm tint while letting the wallpaper refract clearly through the notched glass rim.
+- **Clear (`NSGlassTintAmount = 0`)**: Uses `byper`'s neutral frosted grey glass tint (`#333432` at `0.48` opacity) while letting the wallpaper refract through the notched glass rim.
 - **Balanced (`NSGlassTintAmount = 0.5`)**: Softens contrast behind the shell rim while preserving live background refraction.
-- **Tinted (`NSGlassTintAmount = 1`)**: Stacks macOS's stronger frosting on top of the warm tint for higher edge contrast over busy or bright wallpapers.
-- **Reduce Transparency on**: Automatically bypasses Liquid Glass and renders the opaque dark solid shell (`solidShell`). Older macOS releases before macOS 26 also use this solid shell.
+- **Tinted (`NSGlassTintAmount = 1`)**: Stacks macOS's stronger frosting on top of the neutral grey tint for higher edge contrast over busy or bright wallpapers.
+- **Reduce Transparency on**: Automatically bypasses Liquid Glass and renders the opaque neutral dark solid shell (`solidShell`, `#333333`). Older macOS releases before macOS 26 also use this solid shell.
 
 ## Controls and Expanded Rows
 
