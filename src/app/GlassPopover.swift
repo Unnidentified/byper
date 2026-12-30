@@ -2,9 +2,9 @@
 // GlassPopover.swift
 // Native macOS Battery Menu Bar Companion App
 //
-// The popover shell. A native NSPopover owns the menu bar selection pill,
-// click tracking, and transient dismissal, while its stock frame view is hidden
-// so the custom notched Liquid Glass shell renders cleanly inside it.
+// The popover shell. A borderless non-activating NSPanel hosts the notched
+// Liquid Glass shell while an invisible 1x1 NSPopover anchor owns the menu bar
+// selection pill so it clears immediately on close.
 //
 
 import AppKit
@@ -328,10 +328,8 @@ private struct PopoverSizeKey: PreferenceKey {
     }
 }
 
-// Extra transparent gutter inside NSPopover so macOS 26's _NSPopoverWindow
-// corner clip never shaves off the minimal 1 pt outer top-right corner.
-private let popoverGutterX: CGFloat = 18
-private let popoverGutterTop: CGFloat = 6
+private let popoverGutterX: CGFloat = 0
+private let popoverGutterTop: CGFloat = 0
 
 struct PopoverRoot<Content: View>: View {
     @ObservedObject var anchor: PopoverAnchor
@@ -570,8 +568,15 @@ extension View {
 
 // MARK: - Controller
 
-final class PopoverController: NSObject, NSPopoverDelegate {
-    let popover = NSPopover()
+private final class ByperPopoverPanel: NSPanel {
+    override var canBecomeKey: Bool { true }
+    override var canBecomeMain: Bool { false }
+}
+
+final class PopoverController: NSObject, NSWindowDelegate {
+    private let panel: ByperPopoverPanel
+    private let anchorPopover = NSPopover()
+    private let anchorVC = NSViewController()
     let anchor: PopoverAnchor
 
     private let hosting: NSHostingController<PopoverRoot<AnyView>>
@@ -579,15 +584,18 @@ final class PopoverController: NSObject, NSPopoverDelegate {
     private var lastContentHeight: CGFloat?
     private var lastClosedByStatusItemAt: CFAbsoluteTime = 0
     private var lastClosedEventTimestamp: TimeInterval?
-    private var frameOverhangMonitor: Any?
+    private var localMonitor: Any?
+    private var globalMonitor: Any?
     private var escapeKeyMonitor: Any?
-    private var isFadingOut = false
-    private var isFinishingFadeClose = false
-    private var fadeGeneration: UInt64 = 0
+    private var appDeactivateObserver: NSObjectProtocol?
+    private var isClosing = false
+    private var closeGeneration: UInt64 = 0
 
     private var fadeOutDuration: TimeInterval {
         NSWorkspace.shared.accessibilityDisplayShouldReduceMotion ? 0 : 0.14
     }
+
+    var isShown: Bool { panel.isVisible && !isClosing }
 
     var onShow: (() -> Void)?
     var onClose: (() -> Void)?
@@ -598,36 +606,46 @@ final class PopoverController: NSObject, NSPopoverDelegate {
         self.hosting = NSHostingController(
             rootView: PopoverRoot(anchor: anchor, content: AnyView(content()))
         )
+        self.panel = ByperPopoverPanel(
+            contentRect: NSRect(x: 0, y: 0, width: PopoverTuning.shellWidth, height: 238),
+            styleMask: [.borderless, .nonactivatingPanel],
+            backing: .buffered,
+            defer: false
+        )
         super.init()
 
         anchor.onSizeChange = { [weak self] size in self?.contentSizeChanged(size) }
 
         if #available(macOS 13.0, *) {
-            // Keep AppKit from asynchronously resizing the popover with
-            // unrounded preferred sizes (which drops the window 7 pt back to
-            // NSPopoverFrame's default origin and causes a vertical bounce).
-            // All sizing flows through contentSizeChanged -> applySize.
             hosting.sizingOptions = []
         }
 
-        popover.behavior = .transient
-        popover.animates = false
-        popover.appearance = NSAppearance(named: .darkAqua)
-        popover.delegate = self
-        popover.contentViewController = hosting
-        popover.contentSize = NSSize(width: PopoverTuning.shellWidth + popoverGutterX * 2,
-                                       height: 238 + popoverGutterTop)
+        panel.level = .popUpMenu
+        panel.isOpaque = false
+        panel.backgroundColor = .clear
+        panel.hasShadow = false
+        panel.appearance = NSAppearance(named: .darkAqua)
+        panel.isMovable = false
+        panel.hidesOnDeactivate = false
+        panel.collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary, .transient, .ignoresCycle]
+        panel.delegate = self
+
+        let anchorView = NSView(frame: NSRect(x: 0, y: 0, width: 1, height: 1))
+        anchorVC.view = anchorView
+        anchorPopover.behavior = .applicationDefined
+        anchorPopover.animates = false
+        anchorPopover.contentSize = NSSize(width: 1, height: 1)
+        anchorPopover.contentViewController = anchorVC
+
+        hosting.view.autoresizingMask = [.width, .height]
+        panel.contentView = hosting.view
     }
 
     func toggle(relativeTo button: NSStatusBarButton) {
-        if popover.isShown && !isFadingOut {
+        if panel.isVisible && !isClosing {
             close()
             return
         }
-        // AppKit's .transient monitor dismisses the popover on leftMouseDown
-        // before the status button's action fires for that same click. Swallow
-        // that trailing toggle so clicking anywhere on the pill closes cleanly
-        // without flickering shut and reopening.
         if let ts = lastClosedEventTimestamp,
            let curTs = NSApp.currentEvent?.timestamp,
            abs(curTs - ts) < 0.0001 {
@@ -635,7 +653,7 @@ final class PopoverController: NSObject, NSPopoverDelegate {
             lastClosedByStatusItemAt = 0
             return
         }
-        if CFAbsoluteTimeGetCurrent() - lastClosedByStatusItemAt < 0.20 {
+        if CFAbsoluteTimeGetCurrent() - lastClosedByStatusItemAt < 0.12 {
             lastClosedEventTimestamp = nil
             lastClosedByStatusItemAt = 0
             return
@@ -646,98 +664,108 @@ final class PopoverController: NSObject, NSPopoverDelegate {
     }
 
     func show(relativeTo button: NSStatusBarButton) {
-        fadeGeneration &+= 1
-        let wasFading = isFadingOut
-        isFadingOut = false
-        isFinishingFadeClose = false
+        closeGeneration &+= 1
+        isClosing = false
         lastClosedByStatusItemAt = 0
         lastClosedEventTimestamp = nil
         anchorButton = button
-        if let popWindow = popover.contentViewController?.view.window {
-            withNoAnimation {
-                popWindow.alphaValue = 1
-                popWindow.ignoresMouseEvents = false
-            }
-        }
-        if wasFading && popover.isShown {
-            withNoAnimation { applyChromeAndAlignment(relativeTo: button) }
-            if !NSApp.isActive || NSApp.keyWindow == nil {
-                popover.contentViewController?.view.window?.makeKey()
-            }
-            onShow?()
-            return
-        }
+
         hosting.view.layoutSubtreeIfNeeded()
         let fitting = hosting.view.fittingSize
         let shellW = PopoverTuning.shellWidth + popoverGutterX * 2
         let initialHeight = lastContentHeight ?? (fitting.height > 1 ? ceil(fitting.height) : 238 + popoverGutterTop)
         let target = NSSize(width: shellW, height: initialHeight)
+
         withNoAnimation {
-            popover.contentSize = target
-            popover.show(relativeTo: button.bounds, of: button, preferredEdge: .minY)
-            applyChromeAndAlignment(relativeTo: button)
+            panel.alphaValue = 1
+            panel.ignoresMouseEvents = false
+            hosting.view.frame = NSRect(origin: .zero, size: target)
+            panel.setContentSize(target)
+            if !anchorPopover.isShown {
+                anchorPopover.show(relativeTo: button.bounds, of: button, preferredEdge: .minY)
+                if let anchorWindow = anchorVC.view.window {
+                    anchorWindow.alphaValue = 0
+                    anchorWindow.ignoresMouseEvents = true
+                    anchorWindow.hasShadow = false
+                }
+            }
+            applyChromeAndAlignment(relativeTo: button, contentSize: target)
+            panel.orderFrontRegardless()
         }
+
         // Only claim key status when our app is not already showing another key
         // window (such as pathp's adbpull/adbpush/Config window). Avoiding
         // makeKey() keeps open window traffic lights and default buttons active
         // while switching between menu bar popovers.
         if !NSApp.isActive || NSApp.keyWindow == nil {
-            popover.contentViewController?.view.window?.makeKey()
+            panel.makeKey()
         }
+        installDismissMonitors()
+        onShow?()
     }
 
     func close(immediate: Bool = false) {
-        guard popover.isShown else { return }
+        let wasVisible = (panel.isVisible && !isClosing) || anchorPopover.isShown
+        if wasVisible,
+           let buttonWindow = anchorButton?.window,
+           buttonWindow.frame.insetBy(dx: -4, dy: -2).contains(NSEvent.mouseLocation) {
+            lastClosedByStatusItemAt = CFAbsoluteTimeGetCurrent()
+            lastClosedEventTimestamp = NSApp.currentEvent?.timestamp
+        }
+        removeDismissMonitors()
+        // Dismiss the invisible 1x1 anchor popover right away so AppKit clears
+        // the menu bar selection pill immediately instead of waiting for the
+        // shell fade-out to finish.
+        if anchorPopover.isShown {
+            anchorPopover.close()
+        }
+        if wasVisible {
+            onClose?()
+        }
         if immediate || fadeOutDuration == 0 {
-            fadeGeneration &+= 1
-            isFadingOut = false
-            isFinishingFadeClose = true
-            if let popWindow = popover.contentViewController?.view.window {
-                popWindow.alphaValue = 1
-                popWindow.ignoresMouseEvents = false
+            closeGeneration &+= 1
+            isClosing = false
+            panel.alphaValue = 1
+            panel.ignoresMouseEvents = false
+            if panel.isVisible {
+                panel.orderOut(nil)
             }
-            popover.performClose(nil)
-            isFinishingFadeClose = false
             return
         }
-        beginFadeOutClose()
-    }
-
-    private func beginFadeOutClose() {
-        guard popover.isShown, !isFadingOut else { return }
-        guard let popWindow = popover.contentViewController?.view.window else {
-            isFinishingFadeClose = true
-            popover.performClose(nil)
-            isFinishingFadeClose = false
-            return
-        }
-        isFadingOut = true
-        fadeGeneration &+= 1
-        let gen = fadeGeneration
+        guard panel.isVisible && !isClosing else { return }
+        isClosing = true
+        closeGeneration &+= 1
+        let gen = closeGeneration
         let duration = fadeOutDuration
-        popWindow.ignoresMouseEvents = true
+        panel.ignoresMouseEvents = true
         NSAnimationContext.runAnimationGroup({ ctx in
             ctx.duration = duration
             ctx.timingFunction = CAMediaTimingFunction(name: .easeOut)
-            popWindow.animator().alphaValue = 0
+            panel.animator().alphaValue = 0
         }, completionHandler: { [weak self] in
             DispatchQueue.main.async {
-                guard let self = self, self.fadeGeneration == gen else { return }
-                self.isFadingOut = false
-                self.isFinishingFadeClose = true
-                if self.popover.isShown {
-                    self.popover.performClose(nil)
+                guard let self = self, self.closeGeneration == gen else { return }
+                self.isClosing = false
+                if self.panel.isVisible {
+                    self.panel.orderOut(nil)
                 }
-                self.isFinishingFadeClose = false
+                self.panel.alphaValue = 1
+                self.panel.ignoresMouseEvents = false
             }
         })
+    }
+
+    func windowDidResignKey(_ notification: Notification) {
+        if panel.isVisible && !isClosing {
+            close()
+        }
     }
 
     private func contentSizeChanged(_ size: CGSize) {
         guard size.height > 1 else { return }
         let h = ceil(size.height)
         lastContentHeight = h
-        guard popover.isShown else { return }
+        guard panel.isVisible && !isClosing else { return }
         applySize(CGSize(width: PopoverTuning.shellWidth + popoverGutterX * 2, height: h), relativeTo: anchorButton)
     }
 
@@ -746,25 +774,22 @@ final class PopoverController: NSObject, NSPopoverDelegate {
             width: PopoverTuning.shellWidth + popoverGutterX * 2,
             height: ceil(rawSize.height)
         )
-        let needsResize = abs(target.width - popover.contentSize.width) > 0.5 ||
-                          abs(target.height - popover.contentSize.height) > 0.5
+        let currentSize = panel.frame.size
+        let needsResize = abs(target.width - currentSize.width) > 0.5 ||
+                          abs(target.height - currentSize.height) > 0.5
         guard needsResize else {
             if let button = button {
-                withNoAnimation { applyChromeAndAlignment(relativeTo: button) }
+                withNoAnimation { applyChromeAndAlignment(relativeTo: button, contentSize: target) }
             }
             return
         }
         withNoAnimation {
-            // Update contentSize and re-pin the top edge inside one disabled
-            // transaction so WindowServer never composites NSPopoverFrame's
-            // intermediate unaligned frame.
-            popover.contentSize = target
-            if let popWindow = popover.contentViewController?.view.window {
-                popWindow.contentView?.superview?.layoutSubtreeIfNeeded()
-                popWindow.layoutIfNeeded()
-            }
+            hosting.view.frame = NSRect(origin: .zero, size: target)
+            panel.setContentSize(target)
+            hosting.view.layoutSubtreeIfNeeded()
+            panel.layoutIfNeeded()
             if let button = button {
-                applyChromeAndAlignment(relativeTo: button)
+                applyChromeAndAlignment(relativeTo: button, contentSize: target)
             }
         }
     }
@@ -780,171 +805,94 @@ final class PopoverController: NSObject, NSPopoverDelegate {
         CATransaction.commit()
     }
 
-    private func applyChromeAndAlignment(relativeTo button: NSStatusBarButton) {
-        guard let popWindow = popover.contentViewController?.view.window else { return }
-        popWindow.hasShadow = false
-        popWindow.isOpaque = false
-        popWindow.backgroundColor = .clear
-        guard let contentView = popWindow.contentView else { return }
-
-        // Hide NSPopoverFrame's stock NSGlassView backdrop, border, and arrow
-        // so only our notched Liquid Glass shell draws.
-        if let frameView = contentView.superview {
-            for sibling in frameView.subviews where sibling !== contentView {
-                sibling.isHidden = true
-            }
-        }
-
-        // Pin the custom notch tip flush with the menu bar bottom edge instead
-        // of leaving NSPopoverFrame's internal top padding gap. Use the target
-        // contentSize height rather than a possibly stale contentView.bounds
-        // immediately after setting popover.contentSize.
+    private func applyChromeAndAlignment(relativeTo button: NSStatusBarButton, contentSize: NSSize) {
         guard let buttonWindow = button.window else { return }
-        let frame = popWindow.frame
-        let contentH = popover.contentSize.height > 1 ? popover.contentSize.height : contentView.bounds.height
-        let contentW = popover.contentSize.width > 1 ? popover.contentSize.width : contentView.bounds.width
-        let topInset = max(0, (frame.height - contentH) / 2)
-        let leftInset = max(0, (frame.width - contentW) / 2)
-        let shellLeftInset = leftInset + popoverGutterX
-        let shellTopInset = topInset + popoverGutterTop
-
+        let size = panel.frame.size
+        let shellW = contentSize.width > 1 ? contentSize.width : size.width
         let buttonScreen = buttonWindow.convertToScreen(button.convert(button.bounds, to: nil))
-        var desiredX = round(buttonScreen.midX - frame.width / 2)
+        var desiredX = round(buttonScreen.midX - shellW / 2)
         if let screen = buttonWindow.screen ?? NSScreen.main {
             let vis = screen.visibleFrame
             let margin: CGFloat = 8
-            let minX = vis.minX + margin - shellLeftInset
-            let maxX = vis.maxX - margin - frame.width + shellLeftInset
+            let minX = vis.minX + margin - popoverGutterX
+            let maxX = vis.maxX - margin - shellW + popoverGutterX
             if maxX >= minX {
                 desiredX = min(max(desiredX, minX), maxX)
             }
         }
-        let desiredY = round(buttonWindow.frame.minY + shellTopInset - frame.height)
-        if abs(frame.minX - desiredX) > 0.5 || abs(frame.minY - desiredY) > 0.5 {
-            popWindow.setFrameOrigin(NSPoint(x: desiredX, y: desiredY))
-        }
+        let desiredY = round(buttonWindow.frame.minY + popoverGutterTop - size.height)
+        panel.setFrameOrigin(NSPoint(x: desiredX, y: desiredY))
 
-        let shellMinX = desiredX + shellLeftInset
+        let shellMinX = desiredX + popoverGutterX
         let notchX = buttonScreen.midX - shellMinX
         if abs(anchor.notchCenterX - notchX) > 0.5 {
             anchor.notchCenterX = notchX
         }
     }
 
-    // MARK: NSPopoverDelegate
-
-    func popoverShouldClose(_ popover: NSPopover) -> Bool {
-        if isFinishingFadeClose {
-            return true
-        }
-        if let buttonWindow = anchorButton?.window {
-            // Cover the native 46 pt selection pill overhang around the 42 pt status window.
-            let hitRect = buttonWindow.frame.insetBy(dx: -4, dy: -2)
-            if hitRect.contains(NSEvent.mouseLocation) {
-                lastClosedByStatusItemAt = CFAbsoluteTimeGetCurrent()
-                lastClosedEventTimestamp = NSApp.currentEvent?.timestamp
-            }
-        }
-        if isFadingOut {
-            return false
-        }
-        if fadeOutDuration > 0 {
-            beginFadeOutClose()
-            return false
-        }
-        return true
-    }
-
-    func popoverWillShow(_ notification: Notification) {
-        if let button = anchorButton {
-            applyChromeAndAlignment(relativeTo: button)
-        }
-        installOverhangMonitor()
-        installEscapeKeyMonitor()
-        onShow?()
-    }
-
-    func popoverDidShow(_ notification: Notification) {
-        if let button = anchorButton {
-            applyChromeAndAlignment(relativeTo: button)
-        }
-    }
-
-    func popoverDidClose(_ notification: Notification) {
-        fadeGeneration &+= 1
-        isFadingOut = false
-        isFinishingFadeClose = false
-        if let popWindow = popover.contentViewController?.view.window {
-            popWindow.alphaValue = 1
-            popWindow.ignoresMouseEvents = false
-        }
-        removeOverhangMonitor()
-        removeEscapeKeyMonitor()
-        onClose?()
-    }
-
-    /// NSPopoverFrame pads its content view by 13 pt on every side, so the top
-    /// of the popover window overlaps the bottom 13 pt of the menu bar strip.
-    /// Dismiss immediately when a click lands in that invisible frame margin.
-    private func installOverhangMonitor() {
-        removeOverhangMonitor()
-        frameOverhangMonitor = NSEvent.addLocalMonitorForEvents(matching: .leftMouseDown) { [weak self] event in
-            guard let self = self,
-                  self.popover.isShown,
-                  let popWindow = self.popover.contentViewController?.view.window,
-                  event.window === popWindow,
-                  let contentView = popWindow.contentView else {
+    private func installDismissMonitors() {
+        removeDismissMonitors()
+        localMonitor = NSEvent.addLocalMonitorForEvents(matching: [.leftMouseDown, .rightMouseDown]) { [weak self] event in
+            guard let self = self, self.panel.isVisible && !self.isClosing else { return event }
+            if event.window === self.panel {
                 return event
             }
-            let loc = NSEvent.mouseLocation
-            let contentScreen = popWindow.convertToScreen(contentView.convert(contentView.bounds, to: nil))
-            let shellScreen = NSRect(
-                x: contentScreen.minX + popoverGutterX,
-                y: contentScreen.minY,
-                width: max(0, contentScreen.width - popoverGutterX * 2),
-                height: max(0, contentScreen.height - popoverGutterTop)
-            )
-            guard !shellScreen.contains(loc) else { return event }
             if let buttonWindow = self.anchorButton?.window,
-               buttonWindow.frame.insetBy(dx: -4, dy: -2).contains(loc) {
+               buttonWindow.frame.insetBy(dx: -4, dy: -2).contains(NSEvent.mouseLocation) {
                 self.lastClosedByStatusItemAt = CFAbsoluteTimeGetCurrent()
                 self.lastClosedEventTimestamp = event.timestamp
+                self.close()
+                return nil
             }
             self.close()
-            return nil
+            return event
         }
-    }
-
-    private func removeOverhangMonitor() {
-        if let monitor = frameOverhangMonitor {
-            NSEvent.removeMonitor(monitor)
-            frameOverhangMonitor = nil
+        globalMonitor = NSEvent.addGlobalMonitorForEvents(matching: [.leftMouseDown, .rightMouseDown]) { [weak self] _ in
+            guard let self = self, self.panel.isVisible && !self.isClosing else { return }
+            self.close()
         }
-    }
-
-    // Handle Escape when the popover stayed non-key to avoid dimming an open
-    // window in the same app.
-    private func installEscapeKeyMonitor() {
-        removeEscapeKeyMonitor()
         escapeKeyMonitor = NSEvent.addLocalMonitorForEvents(matching: .keyDown) { [weak self] event in
             guard let self = self,
-                  self.popover.isShown,
+                  self.panel.isVisible && !self.isClosing,
                   event.keyCode == 53 else {
                 return event
             }
-            if let popWindow = self.popover.contentViewController?.view.window,
-               NSApp.keyWindow === popWindow {
+            if NSApp.keyWindow === self.panel, self.panel.firstResponder is NSTextView {
                 return event
             }
             self.close()
             return nil
         }
+        appDeactivateObserver = NotificationCenter.default.addObserver(
+            forName: NSApplication.didResignActiveNotification,
+            object: nil,
+            queue: .main
+        ) { [weak self] _ in
+            guard let self = self, self.panel.isVisible && !self.isClosing else { return }
+            self.close()
+        }
     }
 
-    private func removeEscapeKeyMonitor() {
-        if let monitor = escapeKeyMonitor {
-            NSEvent.removeMonitor(monitor)
+    private func removeDismissMonitors() {
+        if let mon = localMonitor {
+            NSEvent.removeMonitor(mon)
+            localMonitor = nil
+        }
+        if let mon = globalMonitor {
+            NSEvent.removeMonitor(mon)
+            globalMonitor = nil
+        }
+        if let mon = escapeKeyMonitor {
+            NSEvent.removeMonitor(mon)
             escapeKeyMonitor = nil
         }
+        if let obs = appDeactivateObserver {
+            NotificationCenter.default.removeObserver(obs)
+            appDeactivateObserver = nil
+        }
+    }
+
+    deinit {
+        removeDismissMonitors()
     }
 }

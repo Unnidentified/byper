@@ -129,7 +129,7 @@ final class ByperHostController: NSObject {
     }
 
     var isRunning: Bool { isStarted }
-    var isPopoverShown: Bool { popover?.popover.isShown ?? false }
+    var isPopoverShown: Bool { popover?.isShown ?? false }
 
     init(
         defaults: UserDefaults = .standard,
@@ -238,8 +238,8 @@ final class ByperHostController: NSObject {
             }
         )
 
-        // Standard native NSPopover: AppKit owns the menu bar selection pill,
-        // mouseDown tracking, arrow placement, dismissal, and Liquid Glass chrome.
+        // Borderless NSPanel + 1x1 NSPopover anchor: AppKit owns the menu bar
+        // selection pill and clears it immediately on close without modal delay.
         let popover = PopoverController { view }
         popover.onShow = { [weak self] in
             self?.monitor?.startActivePolling()
@@ -474,7 +474,7 @@ final class ByperHostController: NSObject {
     func openPopover() {
         guard let button = statusItem?.button, let popover = popover else { return }
         syncMenuBarAppearance(from: button)
-        if !popover.popover.isShown {
+        if !popover.isShown {
             popover.show(relativeTo: button)
         }
     }
