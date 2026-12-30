@@ -250,8 +250,8 @@ by `Unnidentified/pathp` (`Vendor/byper/`).
 ### Release and artifact pinning
 
 - Version source of truth is `src/app/Info.plist`: `CFBundleShortVersionString`
-  holds the dotted release version (currently `3.3.1`) and `CFBundleVersion`
-  holds a monotonic plain integer (currently `27`) that increments on every
+  holds the dotted release version (currently `3.3.2`) and `CFBundleVersion`
+  holds a monotonic plain integer (currently `28`) that increments on every
   release.
 - Release tags starting at `3.2.5` use plain dotted versions with no `v`
   prefix; historical releases through `v3.2.4` keep their existing `v` tags.

@@ -4,6 +4,33 @@ What changed in each release of byper, newest first.
 
 Starting after `v3.2.4`, versions use plain dotted numbers with no `v` prefix (for example `3.2.5`, not `v3.2.5`), and each entry is written in the release description template from [releasing.md](releasing.md): `#### app:` changes first, optional centered visual table in `assets/releases/<version>/` when there are visual changes, then the full `#### repo:` PR and commit list and compare link. `scripts/extract-changelog.py` pulls the matching `## <version>` section directly into the GitHub Release body so the changelog and release notes never drift apart. Historical releases `v3.2.4` and earlier keep their original `v` tags untouched.
 
+## 3.3.2
+
+#### app:
+- Kept active app windows focused when opening the popover (skipping `makeKey()` on `ByperPopoverPanel` when another window in the same app is already key) and handled Escape via a local key monitor while non-key ([#101](https://github.com/Unnidentified/byper/pull/101))
+- Switched the popover's outer shell tint from warm brown to neutral frosted grey (`#333432` at `0.48` clear / `0.62` dark, `#333333` solid fallback on macOS 11 to 25 or Reduce Transparency), keeping the inner card (`#291C16`), slider, graph, and controls unchanged ([#103](https://github.com/Unnidentified/byper/pull/103))
+- Added a smooth `0.14` s fade-out animation on popover close (`0` s with Reduce Motion) with generation guards against rapid toggle races ([#108](https://github.com/Unnidentified/byper/pull/108))
+- Dismissed the invisible `1x1` `NSPopover` anchor immediately on close so the menu bar selection pill clears cleanly without lingering during the panel fade-out ([#110](https://github.com/Unnidentified/byper/pull/110))
+
+</br>
+
+| Before (`3.3.1`) | After (`3.3.2`) |
+| :---: | :---: |
+| <img src="https://raw.githubusercontent.com/Unnidentified/byper/main/assets/releases/3.3.2/popover-before.png" width="320" alt="Background-free cutout of the byper 3.3.1 popover with the warm brown tinted Liquid Glass outer shell" /> | <img src="https://raw.githubusercontent.com/Unnidentified/byper/main/assets/releases/3.3.2/popover-after.png" width="320" alt="Background-free cutout of the byper 3.3.2 popover with the neutral frosted grey Liquid Glass outer shell" /> |
+
+#### repo:
+* chore: prepare 3.3.2 release by @Unnidentified in [#114](https://github.com/Unnidentified/byper/pull/114)
+* docs: refresh ui showcase and stale docs by @Unnidentified in [#112](https://github.com/Unnidentified/byper/pull/112)
+* fix: dismiss popover pill immediately on close by @Unnidentified in [#110](https://github.com/Unnidentified/byper/pull/110)
+* fix: add smooth fade-out animation to GlassPopover by @Unnidentified in [#108](https://github.com/Unnidentified/byper/pull/108)
+* docs: require per-item GitHub issues and Fixes links by @Unnidentified in [#107](https://github.com/Unnidentified/byper/pull/107)
+* docs: note syncing pathp changes back to byper by @Unnidentified in [#104](https://github.com/Unnidentified/byper/pull/104)
+* fix: use neutral frosted grey for popover shell by @Unnidentified in [#103](https://github.com/Unnidentified/byper/pull/103)
+* ci: run security checks on macos-15-intel by @Unnidentified in [#102](https://github.com/Unnidentified/byper/pull/102)
+* fix: keep active window focused when popover opens by @Unnidentified in [#101](https://github.com/Unnidentified/byper/pull/101)
+
+> Full Changelog: [3.3.1...3.3.2](https://github.com/Unnidentified/byper/compare/3.3.1...3.3.2)
+
 ## 3.3.1
 
 #### app:
