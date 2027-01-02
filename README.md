@@ -2,6 +2,7 @@
 
 [![Build](https://github.com/Unnidentified/byper/actions/workflows/build.yml/badge.svg)](https://github.com/Unnidentified/byper/actions/workflows/build.yml)
 [![CI](https://github.com/Unnidentified/byper/actions/workflows/ci.yml/badge.svg)](https://github.com/Unnidentified/byper/actions/workflows/ci.yml)
+[![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
 
 Charge bypass and a battery toolkit for Apple Silicon Macs (macOS 11+). See [requirements](#requirements) first.
 
